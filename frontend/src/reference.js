@@ -37,10 +37,12 @@ export const BUCKETS = [
   { id: 'club', label: '🍹 Beach clubs', re: /beach club|night ?club|lounge|bar\b|pub/i },
   { id: 'food', label: '🍜 Food & drink', re: /restaurant|cafe|café|coffee|bakery|warung|food|steak|pizza|sushi|bistro|eatery|diner|brunch|grill|bbq|seafood|dessert|ice cream|juice|tea house|deli|buffet|bar & grill/i },
   { id: 'sights', label: '📸 Sights', re: /attraction|museum|gallery|palace|monument|zoo|market|cultural|theater|theatre|landmark|historical|art|sanctuary|safari|water park|amusement|tour/i },
+  { id: 'stay', label: '🛏️ Stays', re: /hotel|hostel|resort|villa|guest ?house|homestay|\binn\b|lodg|bungalow|accommodation|apartment|glamping|motel|bed & breakfast|cottage|losmen/i },
 ];
 
-// Matching priority differs from display order: "Beach club" must not land in Nature
-const MATCH_ORDER = ['club', 'temple', 'food', 'nature', 'sights'].map((id) => BUCKETS.find((b) => b.id === id));
+// Matching priority differs from display order: "Beach club" must not land in Nature,
+// and "Resort hotel" / "Apartment" must land in Stays before anything else
+const MATCH_ORDER = ['club', 'stay', 'temple', 'food', 'nature', 'sights'].map((id) => BUCKETS.find((b) => b.id === id));
 
 /** First matching bucket id, or 'other'. */
 export function bucketOf(category) {

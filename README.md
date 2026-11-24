@@ -13,7 +13,7 @@ A map for planning a Bali trip. Search for places and pin them, sort them into c
 - **Unpin.** Use ✕ on a list item, the *Unpin* button on a place's detail page, or *Pinned · Unpin* in the Reference panel.
 - **Color groups.** Each group gets its own pin color. You can show or hide a group, or show only one group.
 - **Distances.** The map shows each pin's nearest neighbour and dashed lines to its 3 closest pins, plus a full distance list with Google Maps directions.
-- **Reference mode.** Popular places are drawn as circles. The darker the circle, the higher the rating and review count. Click one to open a side panel with its photos and videos, then pin it in one click. You can filter by area (Bali / Nusa Penida) and type (nature, temples, beach clubs, food, sights).
+- **Reference mode.** Popular places are drawn as circles. The darker the circle, the higher the rating and review count. Click one to open a side panel with its photos and videos, then pin it in one click. You can filter by area (Bali / Nusa Penida) and type (nature, temples, beach clubs, food, sights, stays: hotels, resorts, hostels, villas).
 - **Read-only for visitors.** Anyone with the link can view the map. Pinning, unpinning and editing need `APP_PASSWORD`.
 
 ## Run locally

@@ -61,6 +61,13 @@ AREAS = [
     ('Nusa Lembongan', -8.68, 115.45, 14, [ATTR, FOOD, CLUB]),
 ]
 
+# Places to stay: the full set in the main tourist areas, just hotels elsewhere
+STAYS = ['hotels', 'resorts', 'hostels', 'villas']
+MAIN_STAY_AREAS = {'Ubud', 'Seminyak', 'Canggu', 'Kuta', 'Jimbaran', 'Uluwatu', 'Nusa Dua', 'Sanur',
+                   'Nusa Penida', 'Nusa Lembongan'}
+for _area in AREAS:
+    _area[4].extend(STAYS if _area[0] in MAIN_STAY_AREAS else ['hotels'])
+
 
 def in_bali(lat, lng):
     return -8.95 < lat < -8.04 and 114.42 < lng < 115.72
