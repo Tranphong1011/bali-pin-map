@@ -15,6 +15,8 @@ export function GroupChips({ groups, ungrouped, counts, isHidden, onToggle, onSo
             <span className="dot" />
             <span className="chip-name">{g.name}</span>
             <span className="chip-count">{counts[g.id ?? 'none'] || 0}</span>
+            <button type="button" className="chip-edit touch-only" title="Show only this group"
+              onClick={(e) => { e.stopPropagation(); onSolo(g); }}>◎</button>
             {g.id != null && (
               <button type="button" className="chip-edit" title="Rename / recolor"
                 onClick={(e) => { e.stopPropagation(); onEdit(g); }}>✎</button>
@@ -23,7 +25,8 @@ export function GroupChips({ groups, ungrouped, counts, isHidden, onToggle, onSo
         ))}
         {all.some(isHidden) && <button type="button" className="chip plain" onClick={onShowAll}>Show all</button>}
       </div>
-      <p className="hint">Click to show/hide · double-click to show only that group · ✎ to rename/recolor</p>
+      <p className="hint touch-only">Tap to show/hide · ◎ to show only that group · ✎ to rename/recolor</p>
+      <p className="hint mouse-only">Click to show/hide · double-click to show only that group · ✎ to rename/recolor</p>
     </section>
   );
 }
@@ -48,7 +51,7 @@ export default function PinList({ pins, groups, ungrouped, groupOf, isHidden, se
           <div className="big">🗺️</div>
           No places yet.<br />
           Type a name in the search box (e.g. <b>Tanah Lot</b>, <b>Tegallalang</b>, <b>Kelingking Beach</b>) and click <b>📌 Pin</b>.<br />
-          <span className="small">Tip: right-click (or long-press) the map to pin any spot, or turn on ⭐ Reference to see popular places.</span>
+          <span className="small">Tip: long-press (or right-click) the map to pin any spot, or turn on ⭐ Reference to see popular places.</span>
         </div>
       )}
 

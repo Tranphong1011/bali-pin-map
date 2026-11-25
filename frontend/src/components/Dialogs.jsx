@@ -100,10 +100,21 @@ export function Lightbox({ items, index, onClose }) {
     document.addEventListener('keydown', onKey);
     return () => document.removeEventListener('keydown', onKey);
   });
+  const touch = useRef(null);
+  const onTouchStart = (e) => { touch.current = e.touches.length === 1 ? [e.touches[0].clientX, e.touches[0].clientY] : null; };
+  const onTouchEnd = (e) => {
+    if (!touch.current) return;
+    const dx = e.changedTouches[0].clientX - touch.current[0];
+    const dy = e.changedTouches[0].clientY - touch.current[1];
+    touch.current = null;
+    if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy)) {
+      if (items.length > 1) step(dx < 0 ? 1 : -1);
+    } else if (dy > 90) onClose();
+  };
   const im = items[i];
   if (!im) return null;
   return (
-    <div className="lightbox" onClick={(e) => e.target === e.currentTarget && onClose()}>
+    <div className="lightbox" onTouchStart={onTouchStart} onTouchEnd={onTouchEnd} onClick={(e) => e.target === e.currentTarget && onClose()}>
       <button type="button" className="lb-close" onClick={onClose} title="Close">×</button>
       {items.length > 1 && <button type="button" className="lb-nav" onClick={() => step(-1)} title="Previous">‹</button>}
       <figure>

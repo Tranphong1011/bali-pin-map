@@ -3,7 +3,7 @@ import { dirUrl, distClass, distKm, fmtKm, gmapsUrl } from '../geo';
 import { gimagesUrl } from '../images';
 
 export default function PinDetail({ pin, index, total, groups, groupOf, pins, imagesLoading, onBack, onStep, onUpdate,
-  onUnpin, onMoreImages, onAddImage, onRemoveImage, onOpenImage, onSelect, toast }) {
+  onUnpin, onMoreImages, onAddImage, onRemoveImage, onOpenImage, onSelect, onOpenRef, toast }) {
   const g = groupOf(pin);
   const [name, setName] = useState(pin.name);
   const [note, setNote] = useState(pin.note);
@@ -41,7 +41,7 @@ export default function PinDetail({ pin, index, total, groups, groupOf, pins, im
       <div className="d-title">
         <span className="num lg" style={{ background: g.color }}>{index}</span>
         <input className="d-name" value={name} title="Click to rename" onChange={(e) => setName(e.target.value)}
-          onBlur={commitName} onKeyDown={(e) => e.key === 'Enter' && e.currentTarget.blur()} />
+          onBlur={commitName} enterKeyHint="done" onKeyDown={(e) => e.key === 'Enter' && e.currentTarget.blur()} />
       </div>
       {pin.address && <p className="d-addr">{pin.address}</p>}
 
@@ -76,6 +76,12 @@ export default function PinDetail({ pin, index, total, groups, groupOf, pins, im
         <button type="button" className="btn ghost sm" onClick={() => onAddImage(pin)}>+ Add photo</button>
         {srcs && <span className="img-src">Source: {srcs}</span>}
       </div>
+
+      {onOpenRef && (
+        <button type="button" className="btn full" style={{ marginTop: 10 }} onClick={onOpenRef}>
+          ⭐ All photos &amp; videos from Google Maps
+        </button>
+      )}
 
       <div className="d-links">
         <a className="btn ghost sm" target="_blank" rel="noopener noreferrer" href={gmapsUrl(pin)}>🗺️ Google Maps</a>

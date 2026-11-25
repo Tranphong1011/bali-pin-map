@@ -28,7 +28,8 @@ button, input, select, textarea { font: inherit; color: inherit; }
 
 #app { display: flex; height: 100vh; height: 100dvh; }
 .map-wrap { flex: 1; min-width: 0; position: relative; z-index: 1; }
-.map { position: absolute; inset: 0; }
+/* !important: Leaflet sets position inline if it starts before this stylesheet is applied (seen in Safari) */
+.map { position: absolute !important; inset: 0; }
 
 #sidebar {
   width: 390px;
@@ -389,13 +390,139 @@ code { background: var(--soft); padding: 1px 5px; border-radius: 4px; font-size:
 }
 .pad-x { padding: 0 16px 16px; }
 
-/* ---------- Mobile ---------- */
+/* ---------- Touch devices ---------- */
+button, a, label, .chip, .item, .res, .dist-list li { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
+.touch-only { display: none; }
+@media (hover: none) {
+  .touch-only { display: revert; }
+  .mouse-only { display: none; }
+}
+
+/* ---------- Phones (portrait): full-screen map, floating search, bottom sheet ---------- */
 @media (max-width: 760px) {
-  #app { flex-direction: column-reverse; }
-  .map-wrap { flex: none; height: 50vh; height: 50dvh; }
-  #sidebar { width: 100%; flex: 1; border-right: 0; border-top: 1px solid var(--line); }
-  .top { padding: 10px 16px 8px; }
-  .ref-toolbar { left: 52px; right: 52px; }
-  .ref-filters { max-width: calc(100vw - 110px); }
-  .ref-panel { position: fixed; top: auto; height: 75vh; height: 75dvh; width: 100%; border-radius: 16px 16px 0 0; z-index: 2000; }
+  html, body { overflow: hidden; overscroll-behavior: none; }
+  body { position: fixed; inset: 0; }
+  #app { display: block; height: 100%; }
+  .map-wrap { position: absolute; inset: 0; }
+
+  /* 16px keeps iOS Safari from zooming in when a field is focused */
+  input, select, textarea { font-size: 16px !important; }
+  .btn { min-height: 44px; }
+  .btn.sm { min-height: 40px; padding: 6px 12px; }
+  .menu-btn, .icon-btn { width: 44px; height: 44px; }
+  .menu-pop button { min-height: 44px; }
+
+  /* Search bar */
+  .m-top {
+    position: fixed; z-index: 1200; top: calc(8px + env(safe-area-inset-top)); left: 10px; right: 10px;
+    background: var(--panel); border-radius: 14px; box-shadow: 0 2px 14px rgba(15, 23, 42, .22);
+  }
+  .m-top .search { padding: 5px; }
+  .m-top .search-box input { border-color: transparent; background: transparent; box-shadow: none; padding: 8px 10px; }
+  .m-top .search-box .btn { min-width: 44px; justify-content: center; padding: 8px 10px; border-radius: 10px; }
+  .m-top .pin-to { margin: 6px 8px 4px; }
+  .m-top .results { margin: 0; border-width: 1px 0 0; border-radius: 0 0 14px 14px; max-height: 38vh; max-height: 38dvh; overscroll-behavior: contain; }
+  .res { min-height: 56px; }
+  .res-head .link { padding: 8px 0 8px 16px; }
+
+  /* Reference toggle + filters: one row, swipe sideways */
+  .ref-toolbar {
+    top: calc(66px + env(safe-area-inset-top)); left: 0; right: 0; padding: 4px 10px 10px;
+    flex-direction: row; align-items: center; overflow-x: auto; pointer-events: auto;
+    scrollbar-width: none; overscroll-behavior-x: contain;
+  }
+  .ref-toolbar::-webkit-scrollbar { display: none; }
+  .ref-toolbar > *, .ref-toolbar .seg, .ref-legend { flex: none; }
+  .ref-toggle { height: 40px; white-space: nowrap; }
+  .ref-filters { display: contents; }
+  .ref-legend {
+    flex-direction: row; align-items: center; gap: 8px; height: 40px; padding: 0 12px; color: var(--ink); white-space: nowrap;
+    background: var(--panel); border-radius: 999px; box-shadow: 0 2px 8px rgba(15, 23, 42, .18);
+  }
+  .ref-legend .grad { width: 44px; }
+  .grad-labels { display: none; }
+  .seg, .seg.wrap { flex-wrap: nowrap; gap: 6px; }
+  .seg + .seg { border-left: 2px solid rgba(15, 23, 42, .2); padding-left: 8px; }
+  .seg button { height: 40px; padding: 0 14px; font-size: 13px; white-space: nowrap; border: 0; box-shadow: 0 2px 8px rgba(15, 23, 42, .18); }
+
+  /* Bottom sheet */
+  .sheet {
+    position: fixed; left: 0; right: 0; bottom: 0; z-index: 1100; display: flex; flex-direction: column; overflow: hidden;
+    background: var(--panel); border-radius: 18px 18px 0 0; box-shadow: 0 -4px 24px rgba(15, 23, 42, .2);
+    transition: height .28s cubic-bezier(.2, .8, .2, 1);
+  }
+  .sheet-head { flex: none; position: relative; z-index: 5; touch-action: none; }
+  .sheet-handle { display: block; width: 100%; height: 22px; border: 0; background: none; padding: 0; cursor: pointer; }
+  .sheet-handle span { display: block; width: 42px; height: 5px; border-radius: 999px; background: #cbd5e1; margin: 0 auto; }
+  .sheet .scroll { overscroll-behavior: contain; padding-bottom: calc(24px + env(safe-area-inset-bottom)); }
+  .sheet.peek .scroll { overflow: hidden; }
+  .sheet .top { padding: 0 10px 8px 16px; }
+  .sheet .menu-pop { top: 46px; }
+  .sheet h1 { display: flex; align-items: center; gap: 4px; }
+  .sheet section:first-child { padding-top: 6px; }
+  .d-bar, .ref-head { touch-action: none; }
+
+  /* Lists */
+  .chip { min-height: 40px; }
+  .chip-edit { min-width: 36px; min-height: 36px; }
+  .item { padding: 8px 4px; }
+  .thumb { width: 52px; height: 52px; }
+  .item .unpin-x { width: 40px; height: 40px; }
+  .toggle { min-height: 40px; }
+  .toggle input { width: 18px; height: 18px; }
+
+  /* Place detail */
+  .detail { padding: 0 16px 12px; }
+  .d-bar { margin-bottom: 4px; }
+  .d-bar .btn { min-width: 44px; justify-content: center; }
+  .d-name { font-size: 18px !important; }
+  .d-group select, .pin-to select { min-height: 44px; }
+  .img-x { width: 30px; height: 30px; font-size: 16px; }
+  .dist-list li { min-height: 46px; }
+  .dist-list a { padding: 8px 10px; font-size: 18px; }
+
+  /* Reference panel (inside the sheet) */
+  .ref-panel { position: static; width: auto; box-shadow: none; overflow: visible; }
+  .ref-head { padding: 0 6px 6px 16px; }
+  .ref-actions .btn { flex: 1; justify-content: center; }
+  .ref-pin-to { padding: 0 16px; }
+
+  /* Map controls: below the bars, above the sheet */
+  .leaflet-top { top: calc(112px + env(safe-area-inset-top)); }
+  .leaflet-bottom { bottom: calc(80px + env(safe-area-inset-bottom)); }
+  .labels-far .leaflet-tooltip.pin-label:not(.sel):not(.preview) { display: none; }
+
+  .toast { bottom: auto; top: calc(122px + env(safe-area-inset-top)); width: max-content; text-align: center; }
+  dialog { max-height: calc(100dvh - 32px); overflow: auto; }
+  .sw { width: 40px; height: 40px; }
+  .swatches input[type=color] { width: 44px; height: 42px; }
+
+  .lightbox { padding: 0; touch-action: pan-x pan-y pinch-zoom; }
+  .lightbox figure { max-width: 100%; }
+  .lightbox img { border-radius: 0; max-height: 78dvh; }
+  .lightbox figcaption { padding: 0 16px; }
+  .lb-close { top: calc(12px + env(safe-area-inset-top)); right: 12px; }
+  .lb-nav { position: absolute; bottom: calc(16px + env(safe-area-inset-bottom)); left: 24px; }
+  .lb-nav:last-child { left: auto; right: 24px; }
+}
+
+/* ---------- Phones (landscape): narrow sidebar, compact controls ---------- */
+@media (min-width: 761px) and (max-height: 500px) {
+  #sidebar { width: calc(310px + env(safe-area-inset-left)); padding-left: env(safe-area-inset-left); }
+  input, select, textarea { font-size: 16px !important; }
+  .top { padding: 6px 12px; }
+  .logo { width: 30px; height: 30px; font-size: 16px; }
+  .saved { display: none; }
+  .search { padding: 0 12px 8px; }
+  .results { max-height: 40vh; }
+  .ref-toolbar { right: 56px; flex-direction: row; align-items: flex-start; overflow-x: auto; scrollbar-width: none; pointer-events: auto; }
+  .ref-toolbar > *, .ref-toolbar .seg { flex: none; }
+  .ref-filters { display: contents; }
+  .ref-legend { display: none; }
+  .seg, .seg.wrap { flex-wrap: nowrap; }
+  .seg button { height: 36px; white-space: nowrap; }
+  .ref-panel { width: calc(300px + env(safe-area-inset-right)); padding-right: env(safe-area-inset-right); }
+  .labels-far .leaflet-tooltip.pin-label:not(.sel):not(.preview) { display: none; }
+  .lightbox img { max-height: 86vh; max-height: 86dvh; }
+  .lightbox figcaption { display: none; }
 }

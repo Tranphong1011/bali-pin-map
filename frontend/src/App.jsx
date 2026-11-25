@@ -1,11 +1,14 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import L from 'leaflet';
 import { api, AuthError, getPassword, setPassword } from './api';
 import { BALI_CENTER } from './geo';
 import { findImages } from './images';
 import { reverseGeocode } from './search';
 import { BUCKETS, REF_GRADIENT, bucketOf } from './reference';
 import MapView from './components/MapView';
-import SearchPanel from './components/SearchPanel';
+import { useBackToClose, useIsMobile } from './mobile';
+import SearchPanel, { PinTo } from './components/SearchPanel';
+import Sheet, { HALF_RATIO } from './components/Sheet';
 import PinList, { GroupChips } from './components/PinList';
 import PinDetail from './components/PinDetail';
 import RefPanel from './components/RefPanel';
@@ -54,6 +57,9 @@ export default function App() {
   const [menuOpen, setMenuOpen] = useState(false);
   const [legacyCount, setLegacyCount] = useState(0);
   const [toastMsg, toast] = useToast();
+  const isMobile = useIsMobile();
+  const [snap, setSnap] = useState('half');
+  const didFit = useRef(false);
   const imgPage = useRef({});
   const fileInput = useRef();
 
@@ -80,12 +86,11 @@ export default function App() {
   }, []);
 
   useEffect(() => {
-    reload().then((p) => {
+    reload().then(() => {
       try {
         const legacy = JSON.parse(localStorage.getItem(LEGACY_KEY) || 'null');
         if (legacy?.places?.length && !localStorage.getItem(LEGACY_KEY + '.imported')) setLegacyCount(legacy.places.length);
       } catch { /* ignore */ }
-      if (p?.length) setTimeout(() => fitPins(p), 300);
     });
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -158,15 +163,46 @@ export default function App() {
   };
 
   // ---------- pins ----------
-  const flyTo = (lat, lng, minZoom = 12) => map?.flyTo([lat, lng], Math.max(map.getZoom(), minZoom), { duration: 0.6 });
+  /** On phones, how much of the map the floating bars (top) and the sheet (bottom) cover, in px. */
+  const coveredBy = (sheet) => ({
+    top: (document.querySelector('.m-top')?.getBoundingClientRect().bottom || 0) + 52,
+    bottom: sheet === 'half' ? window.innerHeight * HALF_RATIO : 96,
+  });
+
+  const flyTo = (lat, lng, minZoom = 12, sheet = 'half') => {
+    if (!map) return;
+    const z = Math.max(map.getZoom(), minZoom);
+    let target = L.latLng(lat, lng);
+    if (isMobile) {
+      const c = coveredBy(sheet);
+      target = map.unproject(map.project(target, z).add([0, (c.bottom - c.top) / 2]), z);
+    }
+    map.flyTo(target, z, { duration: 0.6 });
+  };
 
   const fitPins = (list = pins) => {
     if (!map) return;
     const pts = list.filter((p) => !isHidden(groupOf(p)));
+    const c = isMobile ? coveredBy('peek') : { top: 0, bottom: 0 };
+    const side = isMobile ? 24 : 50;
+    if (isMobile) setSnap('peek');
     if (!pts.length) map.setView(BALI_CENTER, 10);
-    else if (pts.length === 1) map.setView([pts[0].lat, pts[0].lng], 14);
-    else map.fitBounds(pts.map((p) => [p.lat, p.lng]), { padding: [50, 50], maxZoom: 15 });
+    else if (pts.length === 1) flyTo(pts[0].lat, pts[0].lng, 14, 'peek');
+    else map.fitBounds(pts.map((p) => [p.lat, p.lng]), {
+      paddingTopLeft: [side, c.top + side], paddingBottomRight: [side, c.bottom + side], maxZoom: 15,
+    });
   };
+
+  // Frame all pins once, when both the map and the pins are ready
+  useEffect(() => {
+    if (!map || !pins.length || didFit.current) return undefined;
+    const t = setTimeout(() => {
+      didFit.current = true;
+      map.invalidateSize();
+      fitPins();
+    }, 150);
+    return () => clearTimeout(t);
+  }, [map, pins.length]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const setLoadingImg = (id, on) => setImagesLoading((s) => {
     const n = new Set(s);
@@ -198,7 +234,11 @@ export default function App() {
     if (!p) return;
     showGroup(groupOf(p));
     if (fly) flyTo(p.lat, p.lng);
-    if (p.ref_place) setSelectedRefId(p.ref_place);
+    else if (isMobile) flyTo(p.lat, p.lng, 0); // keep it clear of the sheet
+    if (isMobile) { // one sheet: show the pin, its Google photos are one tap away
+      setSelectedRefId(null);
+      setSnap('half');
+    } else if (p.ref_place) setSelectedRefId(p.ref_place);
     if (!p.images?.length && !p.images_tried && !imagesLoading.has(p.id)) loadImages(p);
     document.querySelector('.scroll')?.scrollTo(0, 0);
   };
@@ -211,6 +251,7 @@ export default function App() {
     showGroup(activeGroupObj);
     setPreview(null);
     setSelectedPinId(created.id);
+    setSnap('half');
     flyTo(created.lat, created.lng);
     if (!created.images?.length) loadImages(created);
     toast(`📌 Pinned “${created.name}”`);
@@ -267,6 +308,10 @@ export default function App() {
 
   const selectRef = (id) => {
     setSelectedRefId(id);
+    if (isMobile) {
+      setSelectedPinId(null);
+      setSnap('half');
+    }
     const r = refPlaces?.find((x) => x.id === id);
     if (r) flyTo(r.lat, r.lng, 11);
   };
@@ -313,6 +358,19 @@ export default function App() {
     setTimeout(() => URL.revokeObjectURL(a.href), 1000);
   };
 
+  // ---------- phone back button ----------
+  useBackToClose(
+    isMobile ? [lightbox, selectedRefId, selectedPinId].filter(Boolean).length : 0,
+    () => {
+      if (lightbox) setLightbox(null);
+      else if (selectedRefId) setSelectedRefId(null);
+      else setSelectedPinId(null);
+    },
+  );
+
+  // New sheet content starts at the top
+  useEffect(() => { document.querySelector('.sheet .scroll')?.scrollTo(0, 0); }, [selectedRefId, selectedPinId]);
+
   // ---------- keyboard ----------
   useEffect(() => {
     const onKey = (e) => {
@@ -334,68 +392,104 @@ export default function App() {
   const selectedPin = pins.find((p) => p.id === selectedPinId);
   const refSummary = refPlaces?.find((r) => r.id === selectedRefId);
 
+  const pinTo = (
+    <PinTo groups={groups} activeGroup={prefs.activeGroup} activeColor={activeGroupObj.color}
+      onActiveGroup={(v) => updatePrefs({ activeGroup: v })} />
+  );
+
+  const search = (
+    <SearchPanel pins={pins} pinTo={pinTo} isMobile={isMobile}
+      onPreview={(r) => {
+        setPreview(r);
+        if (!r) return;
+        if (isMobile) setSnap('peek');
+        setTimeout(() => flyTo(r.lat, r.lng, 13, 'peek'), 60); // after the results list is laid out
+      }}
+      onPin={addPin} />
+  );
+
+  const header = (
+    <header className="top">
+      <div className="brand">
+        <span className="logo">🌴</span>
+        <div>
+          <h1>Bali Pin Map{isMobile && <span className="count">{pins.length}</span>}</h1>
+          <span className="saved">{loadError ? '⚠️ Offline' : canWrite ? 'Saved to the database' : '🔒 View only'}</span>
+        </div>
+      </div>
+      <div className="menu">
+        <button type="button" className="menu-btn" title="Options" onClick={() => { if (snap === 'peek') setSnap('half'); setMenuOpen((o) => !o); }}>⋯</button>
+        {menuOpen && (
+          <div className="menu-pop" onClick={() => setMenuOpen(false)}>
+            <button type="button" onClick={exportData}>⬇️ Export data (JSON)</button>
+            <button type="button" onClick={() => fileInput.current.click()}>⬆️ Import data (JSON)</button>
+            {authRequired && (getPassword()
+              ? <button type="button" onClick={() => { setPassword(''); setAuthRequired(true); toast('Locked on this device'); }}>🔒 Lock (forget password)</button>
+              : <button type="button" onClick={async () => { await askPassword(); }}>🔓 Unlock editing</button>)}
+          </div>
+        )}
+      </div>
+      <input type="file" ref={fileInput} accept="application/json,.json" hidden onChange={onImportFile} />
+    </header>
+  );
+
+  const body = (
+    <>
+      {loadError && <div className="banner error">Could not reach the server: {loadError}. <button type="button" className="link" onClick={reload}>Retry</button></div>}
+      {legacyCount > 0 && (
+        <div className="banner">
+          Found {legacyCount} pin(s) saved by the previous version in this browser.
+          <button type="button" className="btn primary sm" onClick={importLegacyLocal}>Import them</button>
+          <button type="button" className="link" onClick={() => setLegacyCount(0)}>Dismiss</button>
+        </div>
+      )}
+
+      {selectedPin ? (
+        <PinDetail
+          pin={selectedPin} index={pins.indexOf(selectedPin) + 1} total={pins.length} groups={groups}
+          groupOf={groupOf} pins={pins} imagesLoading={imagesLoading.has(selectedPin.id)} toast={toast}
+          onBack={() => setSelectedPinId(null)} onStep={stepPin} onUpdate={updatePin} onUnpin={unpin}
+          onMoreImages={(p) => loadImages(p, true)} onAddImage={addImage} onRemoveImage={removeImage}
+          onOpenImage={(items, index) => setLightbox({ items, index })} onSelect={selectPin}
+          onOpenRef={isMobile && selectedPin.ref_place ? () => setSelectedRefId(selectedPin.ref_place) : null}
+        />
+      ) : (
+        <>
+          <GroupChips groups={groups} ungrouped={UNGROUPED} counts={counts} isHidden={isHidden}
+            onToggle={toggleGroup} onSolo={soloGroup}
+            onShowAll={() => updatePrefs({ hiddenGroups: [] })}
+            onEdit={(g) => setGroupDlg({ group: g })} onAdd={() => setGroupDlg({ group: null })} />
+          <PinList pins={pins} groups={groups} ungrouped={UNGROUPED} groupOf={groupOf} isHidden={isHidden}
+            selectedPinId={selectedPinId} onSelect={selectPin} onUnpin={unpin}
+            showLabels={prefs.showLabels} onShowLabels={(v) => updatePrefs({ showLabels: v })} onFit={() => fitPins()} />
+        </>
+      )}
+    </>
+  );
+
+  const refPanel = selectedRefId && (
+    <RefPanel key={selectedRefId} refId={selectedRefId} summary={refSummary} pins={pins} pinTo={isMobile ? pinTo : null}
+      onClose={() => setSelectedRefId(null)} onPin={pinFromRef} onUnpin={unpin}
+      onOpenImage={(items, index) => setLightbox({ items, index })} />
+  );
+
   return (
     <div id="app">
-      <aside id="sidebar">
-        <header className="top">
-          <div className="brand">
-            <span className="logo">🌴</span>
-            <div>
-              <h1>Bali Pin Map</h1>
-              <span className="saved">{loadError ? '⚠️ Offline' : canWrite ? 'Saved to the database' : '🔒 View only'}</span>
-            </div>
-          </div>
-          <div className="menu">
-            <button type="button" className="menu-btn" title="Options" onClick={() => setMenuOpen((o) => !o)}>⋯</button>
-            {menuOpen && (
-              <div className="menu-pop" onClick={() => setMenuOpen(false)}>
-                <button type="button" onClick={exportData}>⬇️ Export data (JSON)</button>
-                <button type="button" onClick={() => fileInput.current.click()}>⬆️ Import data (JSON)</button>
-                {authRequired && (getPassword()
-                  ? <button type="button" onClick={() => { setPassword(''); setAuthRequired(true); toast('Locked on this device'); }}>🔒 Lock (forget password)</button>
-                  : <button type="button" onClick={async () => { await askPassword(); }}>🔓 Unlock editing</button>)}
-              </div>
-            )}
-          </div>
-          <input type="file" ref={fileInput} accept="application/json,.json" hidden onChange={onImportFile} />
-        </header>
-
-        <SearchPanel pins={pins} groups={groups} activeGroup={prefs.activeGroup} activeColor={activeGroupObj.color}
-          onActiveGroup={(v) => updatePrefs({ activeGroup: v })}
-          onPreview={(r) => { setPreview(r); if (r) flyTo(r.lat, r.lng, 13); }}
-          onPin={addPin} />
-
-        <div className="scroll">
-          {loadError && <div className="banner error">Could not reach the server: {loadError}. <button type="button" className="link" onClick={reload}>Retry</button></div>}
-          {legacyCount > 0 && (
-            <div className="banner">
-              Found {legacyCount} pin(s) saved by the previous version in this browser.
-              <button type="button" className="btn primary sm" onClick={importLegacyLocal}>Import them</button>
-              <button type="button" className="link" onClick={() => setLegacyCount(0)}>Dismiss</button>
-            </div>
-          )}
-
-          {selectedPin ? (
-            <PinDetail
-              pin={selectedPin} index={pins.indexOf(selectedPin) + 1} total={pins.length} groups={groups}
-              groupOf={groupOf} pins={pins} imagesLoading={imagesLoading.has(selectedPin.id)} toast={toast}
-              onBack={() => setSelectedPinId(null)} onStep={stepPin} onUpdate={updatePin} onUnpin={unpin}
-              onMoreImages={(p) => loadImages(p, true)} onAddImage={addImage} onRemoveImage={removeImage}
-              onOpenImage={(items, index) => setLightbox({ items, index })} onSelect={selectPin}
-            />
-          ) : (
-            <>
-              <GroupChips groups={groups} ungrouped={UNGROUPED} counts={counts} isHidden={isHidden}
-                onToggle={toggleGroup} onSolo={soloGroup}
-                onShowAll={() => updatePrefs({ hiddenGroups: [] })}
-                onEdit={(g) => setGroupDlg({ group: g })} onAdd={() => setGroupDlg({ group: null })} />
-              <PinList pins={pins} groups={groups} ungrouped={UNGROUPED} groupOf={groupOf} isHidden={isHidden}
-                selectedPinId={selectedPinId} onSelect={selectPin} onUnpin={unpin}
-                showLabels={prefs.showLabels} onShowLabels={(v) => updatePrefs({ showLabels: v })} onFit={() => fitPins()} />
-            </>
-          )}
-        </div>
-      </aside>
+      {isMobile ? (
+        <>
+          <div className="m-top">{search}</div>
+          <Sheet snap={snap} onSnap={setSnap} peek={selectedRefId || selectedPin ? 124 : 80}
+            head={!selectedRefId && !selectedPin && header}>
+            {refPanel || body}
+          </Sheet>
+        </>
+      ) : (
+        <aside id="sidebar">
+          {header}
+          {search}
+          <div className="scroll">{body}</div>
+        </aside>
+      )}
 
       <main className="map-wrap">
         <MapView
@@ -403,7 +497,8 @@ export default function App() {
           onSelectPin={selectPin} onMovePin={movePin} showLabels={prefs.showLabels}
           baseLayer={prefs.baseLayer} onBaseLayerChange={(name) => updatePrefs({ baseLayer: name })}
           preview={preview} refPlaces={prefs.refOn ? filteredRef : null} selectedRefId={selectedRefId}
-          onSelectRef={selectRef} onPinHere={pinHere}
+          onSelectRef={selectRef} onPinHere={pinHere} isMobile={isMobile}
+          onMapClick={() => isMobile && setSnap('peek')}
         />
 
         <div className="ref-toolbar">
@@ -415,7 +510,7 @@ export default function App() {
           {prefs.refOn && (
             <div className="ref-filters">
               <div className="ref-legend">
-                <span>{refPlaces ? `${filteredRef.length} places · ≥4★ · >1,000 reviews` : 'Loading…'}</span>
+                <span>{refPlaces ? `${filteredRef.length} places${isMobile ? '' : ' · ≥4★ · >1,000 reviews'}` : 'Loading…'}</span>
                 <span className="grad" style={{ background: REF_GRADIENT }} />
                 <span className="grad-labels"><span>lower</span><span>higher rating &amp; reviews</span></span>
               </div>
@@ -434,11 +529,7 @@ export default function App() {
           )}
         </div>
 
-        {selectedRefId && (
-          <RefPanel key={selectedRefId} refId={selectedRefId} summary={refSummary} pins={pins}
-            onClose={() => setSelectedRefId(null)} onPin={pinFromRef} onUnpin={unpin}
-            onOpenImage={(items, index) => setLightbox({ items, index })} />
-        )}
+        {!isMobile && refPanel}
       </main>
 
       {groupDlg && (

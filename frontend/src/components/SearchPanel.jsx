@@ -1,8 +1,22 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { distClass, distKm, fmtKm, nearestTo } from '../geo';
 import { searchPlaces } from '../search';
 
-export default function SearchPanel({ pins, groups, activeGroup, onActiveGroup, activeColor, onPreview, onPin }) {
+export function PinTo({ groups, activeGroup, onActiveGroup, activeColor }) {
+  return (
+    <div className="pin-to">
+      <span>Pin to group</span>
+      <span className="dot" style={{ background: activeColor }} />
+      <select value={activeGroup} onChange={(e) => onActiveGroup(e.target.value)}>
+        <option value="none">Ungrouped</option>
+        {groups.map((g) => <option key={g.id} value={g.id}>{g.name}</option>)}
+      </select>
+    </div>
+  );
+}
+
+export default function SearchPanel({ pins, pinTo, isMobile, onPreview, onPin }) {
+  const input = useRef();
   const [q, setQ] = useState('');
   const [busy, setBusy] = useState(false);
   const [results, setResults] = useState(null);
@@ -23,6 +37,7 @@ export default function SearchPanel({ pins, groups, activeGroup, onActiveGroup, 
   const submit = async (e) => {
     e.preventDefault();
     if (!q.trim()) return;
+    if (isMobile) input.current.blur(); // hide the keyboard so the results are visible
     setBusy(true);
     setMessage('');
     setResults([]);
@@ -30,7 +45,7 @@ export default function SearchPanel({ pins, groups, activeGroup, onActiveGroup, 
       const res = await searchPlaces(q);
       setResults(res.results);
       setMessage(res.message || (res.results.length ? '' : 'Nothing found. Try another English/Indonesian name, '
-        + 'or paste coordinates / a Google Maps link. You can also right-click the map to pin a spot directly.'));
+        + 'or paste coordinates / a Google Maps link. You can also right-click (or long-press) the map to pin a spot directly.'));
       preview(res.results, 0);
     } catch (err) {
       setMessage(`Search failed (${err.message}). Check your connection and try again.`);
@@ -50,18 +65,11 @@ export default function SearchPanel({ pins, groups, activeGroup, onActiveGroup, 
     <>
       <form className="search" autoComplete="off" onSubmit={submit}>
         <div className="search-box">
-          <input type="search" value={q} onChange={(e) => setQ(e.target.value)}
-            placeholder="Search: Tanah Lot, Ubud, Kelingking…" />
-          <button type="submit" className="btn primary" disabled={busy}>{busy ? '…' : 'Search'}</button>
+          <input ref={input} type="search" enterKeyHint="search" value={q} onChange={(e) => setQ(e.target.value)}
+            placeholder={isMobile ? 'Search a place in Bali…' : 'Search: Tanah Lot, Ubud, Kelingking…'} />
+          <button type="submit" className="btn primary" disabled={busy}>{busy ? '…' : isMobile ? '🔍' : 'Search'}</button>
         </div>
-        <div className="pin-to">
-          <span>Pin to group</span>
-          <span className="dot" style={{ background: activeColor }} />
-          <select value={activeGroup} onChange={(e) => onActiveGroup(e.target.value)}>
-            <option value="none">Ungrouped</option>
-            {groups.map((g) => <option key={g.id} value={g.id}>{g.name}</option>)}
-          </select>
-        </div>
+        {(!isMobile || results?.length > 0) && pinTo}
       </form>
 
       {(results || message) && (
@@ -71,7 +79,7 @@ export default function SearchPanel({ pins, groups, activeGroup, onActiveGroup, 
           {results?.length > 0 && (
             <>
               <div className="res-head">
-                <span>{results.length} result{results.length > 1 ? 's' : ''} · click to preview on map</span>
+                <span>{results.length} result{results.length > 1 ? 's' : ''} · {isMobile ? 'tap' : 'click'} to preview on map</span>
                 <button type="button" className="link" onClick={close}>Close</button>
               </div>
               {results.map((r, i) => {

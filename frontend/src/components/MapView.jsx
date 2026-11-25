@@ -1,11 +1,16 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import L from 'leaflet';
 import {
   CircleMarker, LayerGroup, LayersControl, MapContainer, Marker, Polyline, Popup, ScaleControl, TileLayer, Tooltip,
-  useMapEvents,
+  ZoomControl, useMapEvents,
 } from 'react-leaflet';
 import { BALI_CENTER, fmtKm, nearestTo } from '../geo';
 import { refColor, refRadius, refScore } from '../reference';
+
+// Fingers are less precise than a mouse: enlarge the tap area of the Reference circles
+if (window.matchMedia('(pointer: coarse)').matches) L.Canvas.mergeOptions({ tolerance: 8 });
+
+const FAR_ZOOM = 12; // below this, phones hide the name labels (see .labels-far)
 
 const BASE_LAYERS = [
   { name: 'Google Maps', url: 'https://mt{s}.google.com/vt/lyrs=m&hl=en&x={x}&y={y}&z={z}', subdomains: '0123', maxZoom: 21, attribution: 'Map data &copy; Google' },
@@ -37,17 +42,27 @@ function pinIcon(color, label, selected) {
   return icon;
 }
 
-function MapEvents({ onBaseLayerChange, onContextMenu }) {
-  useMapEvents({
+function MapEvents({ onBaseLayerChange, onContextMenu, onMapClick }) {
+  const map = useMapEvents({
+    click: onMapClick,
+    zoomend: () => map.getContainer().classList.toggle('labels-far', map.getZoom() < FAR_ZOOM),
     baselayerchange: (e) => onBaseLayerChange(e.name),
     contextmenu: (e) => onContextMenu(e.latlng),
   });
+  useEffect(() => {
+    const el = map.getContainer();
+    el.classList.toggle('labels-far', map.getZoom() < FAR_ZOOM);
+    // Leaflet caches the container size: re-measure on rotation, and if the CSS arrived after the map was created
+    const ro = new ResizeObserver(() => map.invalidateSize({ pan: false }));
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [map]);
   return null;
 }
 
 export default function MapView({
   setMap, pins, groupOf, isHidden, selectedPinId, onSelectPin, onMovePin, showLabels,
-  baseLayer, onBaseLayerChange, preview, refPlaces, selectedRefId, onSelectRef, onPinHere,
+  baseLayer, onBaseLayerChange, preview, refPlaces, selectedRefId, onSelectRef, onPinHere, onMapClick, isMobile,
 }) {
   const [ctxPos, setCtxPos] = useState(null);
   const visiblePins = useMemo(() => pins.filter((p) => !isHidden(groupOf(p))), [pins, groupOf, isHidden]);
@@ -61,7 +76,8 @@ export default function MapView({
   const initialLayer = BASE_LAYERS.some((l) => l.name === baseLayer) ? baseLayer : 'Google Maps';
 
   return (
-    <MapContainer ref={setMap} center={BALI_CENTER} zoom={10} preferCanvas className="map">
+    <MapContainer ref={setMap} center={BALI_CENTER} zoom={10} preferCanvas zoomControl={false} className="map">
+      {!isMobile && <ZoomControl position="topleft" />}
       <LayersControl position="topright">
         {BASE_LAYERS.map((l) => (
           <LayersControl.BaseLayer key={l.name} name={l.name} checked={l.name === initialLayer}>
@@ -70,7 +86,7 @@ export default function MapView({
         ))}
       </LayersControl>
       <ScaleControl imperial={false} />
-      <MapEvents onBaseLayerChange={onBaseLayerChange} onContextMenu={setCtxPos} />
+      <MapEvents onBaseLayerChange={onBaseLayerChange} onContextMenu={setCtxPos} onMapClick={onMapClick} />
 
       {refPlaces && (
         <LayerGroup>
@@ -80,6 +96,7 @@ export default function MapView({
               <CircleMarker
                 key={p.id}
                 center={[p.lat, p.lng]}
+                bubblingMouseEvents={false}
                 radius={refRadius(s) + (sel ? 4 : 0)}
                 pathOptions={{
                   color: sel ? '#0f172a' : '#881337', weight: sel ? 3 : 1, opacity: sel ? 1 : 0.55,
@@ -99,6 +116,7 @@ export default function MapView({
       {links.map(({ place: o, d }) => (
         <Polyline
           key={`${selected.id}-${o.id}`}
+          interactive={false}
           positions={[[selected.lat, selected.lng], [o.lat, o.lng]]}
           pathOptions={{ color: groupOf(selected).color, weight: 3, opacity: 0.85, dashArray: '6 7' }}
         >
@@ -139,7 +157,8 @@ export default function MapView({
       )}
 
       {ctxPos && (
-        <Popup position={ctxPos} closeButton={false} eventHandlers={{ remove: () => setCtxPos(null) }}>
+        <Popup position={ctxPos} closeButton={false} autoPanPaddingTopLeft={isMobile ? [10, 130] : [5, 5]}
+          eventHandlers={{ remove: () => setCtxPos(null) }}>
           <div className="ctx">
             <span className="muted">{ctxPos.lat.toFixed(5)}, {ctxPos.lng.toFixed(5)}</span>
             <button type="button" className="btn primary sm" onClick={() => { onPinHere(ctxPos); setCtxPos(null); }}>

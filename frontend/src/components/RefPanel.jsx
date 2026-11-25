@@ -3,7 +3,10 @@ import { api } from '../api';
 import { distClass, fmtKm, nearestTo } from '../geo';
 import { refColor, refScore } from '../reference';
 
-export default function RefPanel({ refId, summary, pins, onClose, onPin, onUnpin, onOpenImage }) {
+// Sharper version for high-density (phone) screens
+const larger = (url) => url.replace(/=[\w-]*$/, '=w800-h600-k-no');
+
+export default function RefPanel({ refId, summary, pins, pinTo, onClose, onPin, onUnpin, onOpenImage }) {
   const [detail, setDetail] = useState(null);
   const [error, setError] = useState('');
 
@@ -52,6 +55,7 @@ export default function RefPanel({ refId, summary, pins, onClose, onPin, onUnpin
         )}
         {detail && <a className="btn ghost sm" href={detail.maps_url} target="_blank" rel="noopener noreferrer">🗺️ Open in Google Maps</a>}
       </div>
+      {pinTo && !pinned && <div className="ref-pin-to">{pinTo}</div>}
       {near && (
         <p className="ref-near">
           <span className={distClass(near.d)}>{fmtKm(near.d)}</span> from your pin “{near.place.name}”
@@ -65,7 +69,8 @@ export default function RefPanel({ refId, summary, pins, onClose, onPin, onUnpin
         {media.map((m, i) => (m.type === 'video' ? (
           <a key={i} className="ref-media video" href={m.link} target="_blank" rel="noopener noreferrer"
             title="Play this video on Google Maps">
-            <img src={m.thumb} alt="" loading="lazy" referrerPolicy="no-referrer" />
+            <img src={m.thumb} srcSet={`${m.thumb} 480w, ${larger(m.thumb)} 800w`} sizes="(max-width: 760px) 92vw, 368px"
+              alt="" loading="lazy" referrerPolicy="no-referrer" />
             <span className="play">▶</span>
             <span className="badge">{m.duration ? `Video · ${m.duration}` : 'Video'}{m.source === 'review' ? ' · from a review' : ''}</span>
           </a>
@@ -74,7 +79,8 @@ export default function RefPanel({ refId, summary, pins, onClose, onPin, onUnpin
             photos.map((x) => ({ ...x, title: p.name, page: detail.maps_url, src: 'Google Maps' })),
             photos.indexOf(m),
           )}>
-            <img src={m.thumb} alt={p.name} loading="lazy" referrerPolicy="no-referrer"
+            <img src={m.thumb} srcSet={`${m.thumb} 480w, ${larger(m.thumb)} 800w`} sizes="(max-width: 760px) 92vw, 368px"
+              alt={p.name} loading="lazy" referrerPolicy="no-referrer"
               onError={(e) => { e.currentTarget.closest('figure').style.display = 'none'; }} />
             {m.source === 'review' && <span className="badge">From a review{m.author ? ` by ${m.author}` : ''}</span>}
           </figure>
