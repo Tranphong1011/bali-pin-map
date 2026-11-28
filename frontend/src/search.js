@@ -48,6 +48,28 @@ export async function reverseGeocode(lat, lng) {
   return { name: d.name || d.display_name.split(',')[0], address: d.display_name, region: d.address?.state || '' };
 }
 
+/** Administrative area of a point (village → district → regency/city → province), without coordinates. */
+export async function reverseArea(lat, lng) {
+  const u = new URL('https://nominatim.openstreetmap.org/reverse');
+  u.search = new URLSearchParams({ lat, lon: lng, format: 'jsonv2', zoom: '18', addressdetails: '1', 'accept-language': 'en' });
+  const d = await (await fetch(u)).json();
+  if (d.error || !d.address) return null;
+  const a = d.address;
+  const clean = (s) => (s || '').replace(/\s+(District|Regency)$/i, '').trim();
+  const isCity = !a.county && !a.region && !!a.city;
+  const area = {
+    village: a.village || a.suburb || a.hamlet || a.neighbourhood || a.quarter || '',
+    district: clean(a.town || a.city_district || a.municipality),
+    regency: clean(a.county || a.region || a.city),
+    regencyKind: isCity ? 'city' : 'regency',
+    province: a.state || '',
+    country: a.country || '',
+    road: a.road || '',
+  };
+  if (area.village === area.district) area.village = '';
+  return area;
+}
+
 // "lat, lng" coordinates or a full Google Maps URL
 function parseDirectInput(q) {
   const m = q.match(/!3d(-?\d+\.\d+)!4d(-?\d+\.\d+)/)

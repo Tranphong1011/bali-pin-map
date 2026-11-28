@@ -46,14 +46,17 @@ function pinIcon(color, label, selected) {
 const ME_ICON = L.divIcon({ className: 'me-marker', iconSize: [22, 22], iconAnchor: [11, 11], html: '<span class="me-dot"></span>' });
 
 /** "Show my location" button, as a Leaflet control under the layer switcher. */
-function LocateControl({ active, busy, onClick }) {
+function LocateControl({ active, busy, onClick, area }) {
   const map = useMap();
   const [el, setEl] = useState(null);
+  const [info, setInfo] = useState(false);
+  useEffect(() => { if (!active) setInfo(false); }, [active]);
   useEffect(() => {
     const Ctl = L.Control.extend({
       onAdd() {
         const div = L.DomUtil.create('div', 'leaflet-bar locate-ctl');
         L.DomEvent.disableClickPropagation(div);
+        L.DomEvent.disableScrollPropagation(div);
         return div;
       },
     });
@@ -63,6 +66,7 @@ function LocateControl({ active, busy, onClick }) {
   }, [map]);
   if (!el) return null;
   return createPortal(
+    <>
     <button type="button" className={'locate-btn' + (active ? ' on' : '') + (busy ? ' busy' : '')} onClick={onClick}
       title={active ? 'Center on my location' : 'Show my location'} aria-label="Show my location">
       <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true">
@@ -70,8 +74,53 @@ function LocateControl({ active, busy, onClick }) {
         <circle cx="12" cy="12" r="3.2" fill={active ? 'currentColor' : 'none'} stroke="currentColor" strokeWidth="2" />
         <path d="M12 1.5v3M12 19.5v3M1.5 12h3M19.5 12h3" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
       </svg>
-    </button>,
+    </button>
+    {active && (
+      <button type="button" className={'locate-btn info-btn' + (info ? ' on' : '')} onClick={() => setInfo((v) => !v)}
+        title="Where am I? (area, district, regency)" aria-label="Where am I" aria-expanded={info}>
+        <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true">
+          <circle cx="12" cy="12" r="9.5" fill="none" stroke="currentColor" strokeWidth="2" />
+          <path d="M12 11v6" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" />
+          <circle cx="12" cy="7.4" r="1.5" fill="currentColor" />
+        </svg>
+      </button>
+    )}
+    {active && info && <AreaCard area={area} onClose={() => setInfo(false)} />}
+    </>,
     el,
+  );
+}
+
+function AreaCard({ area, onClose }) {
+  const rows = area ? [
+    ['Village · Desa', area.village],
+    ['District · Kecamatan', area.district],
+    [area.regencyKind === 'city' ? 'City · Kota' : 'Regency · Kabupaten', area.regency],
+    ['Province', area.province],
+  ].filter(([, v]) => v) : [];
+  const title = area && (area.village || area.district || area.regency || area.province || area.country);
+  return (
+    <div className="area-card" role="status" aria-live="polite">
+      <div className="area-head">
+        <span className="area-kicker">📍 You are in</span>
+        <button type="button" className="area-x" onClick={onClose} aria-label="Close">✕</button>
+      </div>
+      {title ? (
+        <>
+          <div className="area-title">{title}</div>
+          {area.road && <div className="area-road">on {area.road}</div>}
+          <dl className="area-rows">
+            {rows.map(([k, v]) => (<div key={k}><dt>{k}</dt><dd>{v}</dd></div>))}
+          </dl>
+        </>
+      ) : (
+        <div className="area-title muted">{area?.failed ? 'Could not look up this area' : 'Finding your area…'}</div>
+      )}
+      <div className="area-foot">
+        <span className={'live-dot' + (area?.loading ? ' busy' : '')} />
+        {area?.loading ? 'Updating…' : 'Live · updates as you move'}
+      </div>
+    </div>
   );
 }
 
@@ -96,7 +145,7 @@ function MapEvents({ onBaseLayerChange, onContextMenu, onMapClick }) {
 export default function MapView({
   setMap, pins, groupOf, isHidden, selectedPinId, onSelectPin, onMovePin, showLabels,
   baseLayer, onBaseLayerChange, preview, refPlaces, selectedRefId, onSelectRef, onPinHere, onMapClick, isMobile,
-  me, locating, onLocate, onStopLocate,
+  me, area, locating, onLocate, onStopLocate,
 }) {
   const [ctx, setCtx] = useState(null); // { pos, me } popup: right-click / long-press, or a tap on my location
   const visiblePins = useMemo(() => pins.filter((p) => !isHidden(groupOf(p))), [pins, groupOf, isHidden]);
@@ -119,7 +168,7 @@ export default function MapView({
           </LayersControl.BaseLayer>
         ))}
       </LayersControl>
-      <LocateControl active={!!me} busy={locating && !me} onClick={onLocate} />
+      <LocateControl active={!!me} busy={locating && !me} onClick={onLocate} area={area} />
       <ScaleControl imperial={false} />
       <MapEvents onBaseLayerChange={onBaseLayerChange} onContextMenu={(pos) => setCtx({ pos })} onMapClick={onMapClick} />
 

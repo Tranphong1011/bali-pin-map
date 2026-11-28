@@ -304,7 +304,29 @@ dialog p { line-height: 1.55; margin: 6px 0; }
 }
 .leaflet-tooltip.dist-label::before { display: none; }
 /* My location (blue dot + locate button) */
-.locate-ctl.leaflet-bar { border: 0; box-shadow: 0 1px 5px rgba(0, 0, 0, .3); border-radius: 8px; overflow: hidden; }
+.locate-ctl.leaflet-bar { border: 0; box-shadow: 0 1px 5px rgba(0, 0, 0, .3); border-radius: 8px; background: #fff; }
+.locate-ctl .locate-btn { border-radius: 8px; }
+.locate-ctl .locate-btn:has(+ .info-btn) { border-radius: 8px 8px 0 0; }
+.locate-ctl .info-btn { border-top: 1px solid #e5e7eb; border-radius: 0 0 8px 8px; }
+.area-card {
+  position: absolute; top: 0; right: calc(100% + 8px); width: 250px; max-width: calc(100vw - 80px);
+  background: #fff; border-radius: 12px; box-shadow: 0 4px 18px rgba(15, 23, 42, .22); padding: 10px 12px 9px;
+  font: 13px 'Be Vietnam Pro', system-ui, sans-serif; color: #1f2937; cursor: default; text-align: left;
+}
+.area-head { display: flex; justify-content: space-between; align-items: center; }
+.area-kicker { font-size: 11px; font-weight: 600; letter-spacing: .03em; text-transform: uppercase; color: #1a73e8; }
+.area-x { border: 0; background: none; color: #6b7280; font-size: 14px; width: 28px; height: 28px; margin: -6px -8px -6px 0; cursor: pointer; border-radius: 6px; }
+.area-x:hover { background: #f3f4f6; }
+.area-title { font-size: 17px; font-weight: 700; line-height: 1.25; margin-top: 3px; overflow-wrap: anywhere; }
+.area-title.muted { font-size: 14px; font-weight: 500; color: #6b7280; }
+.area-road { color: #6b7280; font-size: 12px; margin-top: 1px; overflow-wrap: anywhere; }
+.area-rows { margin: 8px 0 0; display: grid; gap: 4px; }
+.area-rows div { display: flex; justify-content: space-between; gap: 10px; }
+.area-rows dt { color: #6b7280; font-size: 12px; white-space: nowrap; }
+.area-rows dd { margin: 0; font-weight: 600; text-align: right; overflow-wrap: anywhere; }
+.area-foot { display: flex; align-items: center; gap: 6px; margin-top: 8px; padding-top: 7px; border-top: 1px solid #f1f5f9; font-size: 11px; color: #6b7280; }
+.live-dot { width: 7px; height: 7px; border-radius: 50%; background: #16a34a; flex: none; }
+.live-dot.busy { background: #f59e0b; animation: locate-blink 1s ease-in-out infinite; }
 .locate-btn {
   display: grid; place-items: center; width: 40px; height: 40px; padding: 0; border: 0; background: #fff;
   color: #5f6368; cursor: pointer;

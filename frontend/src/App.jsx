@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import L from 'leaflet';
 import { api, AuthError, getPassword, setPassword } from './api';
-import { BALI_CENTER } from './geo';
+import { BALI_CENTER, distKm } from './geo';
 import { findImages } from './images';
-import { reverseGeocode } from './search';
+import { reverseArea, reverseGeocode } from './search';
 import { BUCKETS, REF_GRADIENT, bucketOf } from './reference';
 import MapView from './components/MapView';
 import { useBackToClose, useIsMobile } from './mobile';
@@ -193,6 +193,21 @@ export default function App() {
     setMe(null);
   };
   useEffect(() => () => watchId.current != null && navigator.geolocation.clearWatch(watchId.current), []);
+
+  // Live administrative area of my location: looked up again after moving ~200 m (at most every 15 s)
+  const [area, setArea] = useState(null); // { village, district, regency, province, road, loading, failed }
+  const areaAt = useRef({ at: null, t: 0, busy: false });
+  useEffect(() => {
+    const g = areaAt.current;
+    if (!me) { setArea(null); areaAt.current = { at: null, t: 0, busy: false }; return; }
+    if (g.busy || (g.at && (distKm(g.at, me) < 0.2 || Date.now() - g.t < 15000))) return;
+    g.busy = true; g.t = Date.now(); g.at = { lat: me.lat, lng: me.lng };
+    setArea((o) => ({ ...o, loading: true }));
+    const done = (fn) => { g.busy = false; if (areaAt.current === g) setArea(fn); };
+    reverseArea(me.lat, me.lng)
+      .then((a) => done((o) => (a ? { ...a, loading: false } : { ...o, loading: false })))
+      .catch(() => { g.at = null; done((o) => ({ ...o, loading: false, failed: !o?.province })); });
+  }, [me]);
 
   const locate = () => {
     if (me) { // already on: re-center
@@ -546,7 +561,7 @@ export default function App() {
           baseLayer={prefs.baseLayer} onBaseLayerChange={(name) => updatePrefs({ baseLayer: name })}
           preview={preview} refPlaces={prefs.refOn ? filteredRef : null} selectedRefId={selectedRefId}
           onSelectRef={selectRef} onPinHere={pinHere} isMobile={isMobile}
-          me={me} locating={locating} onLocate={locate} onStopLocate={stopLocate}
+          me={me} area={area} locating={locating} onLocate={locate} onStopLocate={stopLocate}
           onMapClick={() => isMobile && setSnap('peek')}
         />
 
