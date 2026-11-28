@@ -22,8 +22,16 @@ if os.environ.get('RENDER_EXTERNAL_HOSTNAME'):
     ALLOWED_HOSTS.append(os.environ['RENDER_EXTERNAL_HOSTNAME'])
 CSRF_TRUSTED_ORIGINS = [f'https://{h}' for h in ALLOWED_HOSTS if h not in ('*', 'localhost', '127.0.0.1')]
 
-# Password required for any change (pin, unpin, groups). Empty = no password (local dev).
+# Password required to see or change the owner's pins and groups. Empty = no password (local dev).
 APP_PASSWORD = os.environ.get('APP_PASSWORD', '')
+
+# Android app (Trusted Web Activity): package name and SHA-256 fingerprints of the certificates that sign it
+# (the upload key, and Google Play's app signing key once the app is on Play). Not secret.
+ANDROID_PACKAGE = os.environ.get('ANDROID_PACKAGE', 'io.github.tranphong1011.balipinmap')
+ANDROID_CERT_SHA256 = [
+    '04:E7:A6:F3:53:58:8D:9D:A5:B7:FD:B4:84:CF:CE:7F:08:9E:5F:60:16:85:99:21:41:6F:ED:F2:09:77:52:71',  # upload key
+    # + Google Play's app signing key (Play Console → Test and release → App integrity), via the env var
+] + [f.strip() for f in os.environ.get('ANDROID_CERT_SHA256', '').split(',') if f.strip()]
 
 INSTALLED_APPS = [
     'django.contrib.admin',

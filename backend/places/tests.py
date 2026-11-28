@@ -24,7 +24,11 @@ class PinApiTests(APITestCase):
 
     @override_settings(APP_PASSWORD='secret')
     def test_password_required_for_changes(self):
-        self.assertEqual(self.client.get('/api/pins/').status_code, 200)
+        # pins and groups are private: even reading them needs the password
+        self.assertEqual(self.client.get('/api/pins/').status_code, 403)
+        self.assertEqual(self.client.get('/api/groups/').status_code, 403)
+        self.assertEqual(self.client.get('/api/pins/', HTTP_X_APP_PASSWORD='secret').status_code, 200)
+        self.assertEqual(self.client.get('/api/reference/').status_code, 200)  # Reference stays public
         body = {'name': 'X', 'lat': -8.5, 'lng': 115.2}
         self.assertEqual(self.client.post('/api/pins/', body, format='json').status_code, 403)
         r = self.client.post('/api/pins/', body, format='json', HTTP_X_APP_PASSWORD='secret')

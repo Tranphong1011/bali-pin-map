@@ -19,7 +19,8 @@ A map for planning a Bali trip. Search for places and pin them, sort them into c
 - **10 / 20 km rings.** With your location on, two light rings (teal 10 km, amber 20 km) show what is close; the ⓘ card counts the popular places and your pins inside each ring. The rings button toggles them.
 - **Road distance.** With your location on, tap or click anywhere on the map to drop a red dot: you get the shortest road distance from you, the travel time (drive/scooter or walk, without traffic), the route drawn on the map, and a note when it needs a boat (Nusa Penida). Drag the red dot to adjust it, or use the 🛣 row on a pin's page. Opening a Reference place also shows its road distance and travel time from you, with *Show route*; hovering a Reference circle shows the straight-line distance. Routing: OSRM on OpenStreetMap data (routing.openstreetmap.de).
 - **Phones.** Full-screen map with a floating search bar, swipeable filter chips and a draggable bottom sheet (peek / half / full). The Back button closes the open photo or place instead of leaving the site.
-- **Read-only for visitors.** Anyone with the link can view the map. Pinning, unpinning and editing need `APP_PASSWORD`.
+- **Private pins.** Visitors can use Reference, Cinema, their location and road distances, but your pins, groups and notes stay hidden until `APP_PASSWORD` is entered on the device (*⋯ → Unlock my pins*). The default base map is OpenStreetMap; the Google layers (unofficial tiles) remain selectable.
+- **Installable app.** The site is a PWA (manifest, icons, offline page, `/sw.js`) and is packaged for Android as a Trusted Web Activity (see below). Privacy policy: `/privacy/`.
 
 ## Run locally
 
@@ -68,3 +69,12 @@ Notes:
 4. Optional: to bring over pins from the first (localStorage) version, open it, use *⋯ → Export data*, then use *⋯ → Import data* on the live site.
 
 Every push to `main` redeploys automatically. The free Render plan sleeps after 15 minutes of inactivity, so the first visit after that takes about 30–50 seconds.
+
+## Android app (Google Play)
+
+The Android app is a [Trusted Web Activity](https://developer.chrome.com/docs/android/trusted-web-activity) built with Bubblewrap: it opens this site full screen, so every push to `main` updates the app too.
+
+- Package name: `io.github.tranphong1011.balipinmap`
+- Digital Asset Links: `/.well-known/assetlinks.json` lists the SHA-256 fingerprints in `ANDROID_CERT_SHA256` (`backend/config/settings.py`; add Google Play's app signing key through the `ANDROID_CERT_SHA256` env var on Render).
+- Icons and the Play Store feature graphic: `python frontend/scripts/make_icons.py` (writes `frontend/public/icons/` and `android-store/`).
+- The Android project, the build tools and the upload key live outside this repo (`D:\BaliPinMap-android`). Never commit the keystore.

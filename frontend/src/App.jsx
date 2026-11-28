@@ -22,7 +22,7 @@ const PREFS_KEY = 'baliPinMap.prefs';
 const LEGACY_KEY = 'baliPinMap.v1';
 const UNGROUPED = { id: null, name: 'Ungrouped', color: '#64748b' };
 const DEFAULT_PREFS = {
-  hiddenGroups: [], showLabels: true, baseLayer: 'Google Maps', activeGroup: 'none',
+  hiddenGroups: [], showLabels: true, baseLayer: 'OpenStreetMap', activeGroup: 'none',
   refOn: false, refArea: 'all', refBucket: 'all', refCuisine: 'all', rings: true, travelMode: 'car',
 };
 
@@ -48,6 +48,7 @@ export default function App() {
   const [pins, setPins] = useState([]);
   const [loadError, setLoadError] = useState('');
   const [authRequired, setAuthRequired] = useState(false);
+  const [locked, setLocked] = useState(false); // pins are private until the password is entered on this device
   const [prefs, setPrefs] = useState(loadPrefs);
   const [selectedPinId, setSelectedPinId] = useState(null);
   const [refPlaces, setRefPlaces] = useState(null);
@@ -77,12 +78,23 @@ export default function App() {
   // ---------- loading ----------
   const reload = useCallback(async () => {
     try {
-      const [g, p, a] = await Promise.all([api.groups(), api.pins(), api.authInfo()]);
-      setGroups(g);
-      setPins(p);
-      setAuthRequired(a.required);
-      setLoadError('');
-      return p;
+      setAuthRequired((await api.authInfo()).required);
+      try {
+        const [g, p] = await Promise.all([api.groups(), api.pins()]);
+        setGroups(g);
+        setPins(p);
+        setLocked(false);
+        setLoadError('');
+        return p;
+      } catch (e) {
+        if (!(e instanceof AuthError)) throw e;
+        if (getPassword()) setPassword(''); // an old or wrong password
+        setGroups([]);
+        setPins([]);
+        setLocked(true);
+        setLoadError('');
+        return [];
+      }
     } catch (e) {
       setLoadError(e.message);
       return null;
@@ -620,7 +632,11 @@ export default function App() {
         <span className="logo">🌴</span>
         <div>
           <h1>Bali Pin Map{isMobile && <span className="count">{pins.length}</span>}</h1>
-          <span className="saved">{loadError ? '⚠️ Offline' : canWrite ? 'Saved to the database' : '🔒 View only'}</span>
+          {locked ? (
+            <button type="button" className="saved unlock-link" onClick={() => askPassword()}>🔒 Pins are private · Unlock</button>
+          ) : (
+            <span className="saved">{loadError ? '⚠️ Offline' : canWrite ? 'Saved to the database' : '🔒 View only'}</span>
+          )}
         </div>
       </div>
       <div className="menu">
@@ -630,8 +646,8 @@ export default function App() {
             <button type="button" onClick={exportData}>⬇️ Export data (JSON)</button>
             <button type="button" onClick={() => fileInput.current.click()}>⬆️ Import data (JSON)</button>
             {authRequired && (getPassword()
-              ? <button type="button" onClick={() => { setPassword(''); setAuthRequired(true); toast('Locked on this device'); }}>🔒 Lock (forget password)</button>
-              : <button type="button" onClick={async () => { await askPassword(); }}>🔓 Unlock editing</button>)}
+              ? <button type="button" onClick={() => { setPassword(''); setSelectedPinId(null); reload(); toast('Locked on this device'); }}>🔒 Lock (forget password)</button>
+              : <button type="button" onClick={async () => { await askPassword(); }}>🔓 Unlock my pins</button>)}
           </div>
         )}
       </div>
@@ -641,6 +657,13 @@ export default function App() {
 
   const body = (
     <>
+      {locked && (
+        <div className="banner locked">
+          <b>🔒 The pins on this map are private.</b>
+          <span>Explore ⭐ Reference places, 🎬 cinemas and your location freely. The owner can unlock their pins on this device.</span>
+          <button type="button" className="btn primary sm" onClick={() => askPassword()}>🔓 Unlock</button>
+        </div>
+      )}
       {loadError && <div className="banner error">Could not reach the server: {loadError}. <button type="button" className="link" onClick={reload}>Retry</button></div>}
       {legacyCount > 0 && (
         <div className="banner">
@@ -787,7 +810,7 @@ export default function App() {
       )}
       {pwPrompt && (
         <PasswordDialog onDone={(pw) => {
-          if (pw) { setPassword(pw); toast('🔓 Unlocked on this device'); }
+          if (pw) { setPassword(pw); toast('🔓 Unlocked on this device'); if (locked) reload(); }
           pwPrompt.resolve(pw);
           setPwPrompt(null);
         }} />

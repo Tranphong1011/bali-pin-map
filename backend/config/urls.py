@@ -16,6 +16,10 @@ urlpatterns = [
     path('api/import/', views.import_legacy),
     path('api/cinema/', views.cinema_schedule),
     path('api/', include(router.urls)),
+    path('.well-known/assetlinks.json', views.assetlinks),
+    path('sw.js', views.root_file('sw.js', 'text/javascript')),
+    path('manifest.webmanifest', views.root_file('manifest.webmanifest', 'application/manifest+json')),
+    path('privacy/', TemplateView.as_view(template_name='privacy.html')),
     # Everything else is the React app (built into frontend/dist)
-    re_path(r'^(?!api/|admin/|static/).*$', TemplateView.as_view(template_name='index.html')),
+    re_path(r'^(?!api/|admin/|static/|privacy/|\.well-known/).*$', TemplateView.as_view(template_name='index.html')),
 ]

@@ -13,10 +13,10 @@ if (window.matchMedia('(pointer: coarse)').matches) L.Canvas.mergeOptions({ tole
 
 const FAR_ZOOM = 12; // below this, phones hide the name labels (see .labels-far)
 
-const BASE_LAYERS = [
+const BASE_LAYERS = [ // OpenStreetMap is the default; the Google tiles are unofficial (no API key)
+  { name: 'OpenStreetMap', url: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png', maxZoom: 19, attribution: '&copy; OpenStreetMap contributors' },
   { name: 'Google Maps', url: 'https://mt{s}.google.com/vt/lyrs=m&hl=en&x={x}&y={y}&z={z}', subdomains: '0123', maxZoom: 21, attribution: 'Map data &copy; Google' },
   { name: 'Google Satellite', url: 'https://mt{s}.google.com/vt/lyrs=y&hl=en&x={x}&y={y}&z={z}', subdomains: '0123', maxZoom: 21, attribution: 'Imagery &copy; Google' },
-  { name: 'OpenStreetMap', url: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png', maxZoom: 19, attribution: '&copy; OpenStreetMap contributors' },
   { name: 'Esri Streets', url: 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}', maxZoom: 19, attribution: 'Tiles &copy; Esri' },
 ];
 
@@ -209,7 +209,7 @@ export default function MapView({
     () => (refPlaces || []).map((p) => ({ p, s: refScore(p), b: bucketOf(p.category) })).sort((a, b) => a.s - b.s),
     [refPlaces],
   );
-  const initialLayer = BASE_LAYERS.some((l) => l.name === baseLayer) ? baseLayer : 'Google Maps';
+  const initialLayer = BASE_LAYERS.some((l) => l.name === baseLayer) ? baseLayer : 'OpenStreetMap';
 
   return (
     <MapContainer ref={setMap} center={BALI_CENTER} zoom={10} preferCanvas zoomControl={false} className="map">

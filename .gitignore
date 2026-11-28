@@ -15,3 +15,7 @@ data/
 # Secrets
 .env
 *.env
+
+# Android (TWA) build tools, signing key and outputs
+.android-tools/
+android/

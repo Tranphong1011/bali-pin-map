@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Privacy policy · Bali Pin Map</title>
+  <style>
+    :root { color-scheme: light dark; --fg: #1f2937; --muted: #6b7280; --bg: #ffffff; --line: #e5e7eb; --accent: #0f766e; }
+    @media (prefers-color-scheme: dark) { :root { --fg: #e5e7eb; --muted: #9ca3af; --bg: #111827; --line: #374151; --accent: #2dd4bf; } }
+    body { margin: 0; background: var(--bg); color: var(--fg); font: 16px/1.6 system-ui, -apple-system, 'Segoe UI', sans-serif; }
+    main { max-width: 720px; margin: 0 auto; padding: 32px 16px 64px; }
+    h1 { font-size: 28px; margin: 0 0 4px; }
+    h2 { font-size: 19px; margin: 28px 0 6px; }
+    p, li { margin: 6px 0; }
+    .muted { color: var(--muted); font-size: 14px; }
+    a { color: var(--accent); }
+    table { border-collapse: collapse; width: 100%; font-size: 14px; margin-top: 8px; }
+    th, td { text-align: left; border-bottom: 1px solid var(--line); padding: 8px 6px; vertical-align: top; }
+  </style>
+</head>
+<body>
+<main>
+  <h1>🌴 Bali Pin Map — Privacy policy</h1>
+  <p class="muted">Last updated: 28 November 2026 · Applies to the website bali-pin-map.onrender.com and the Android app “Bali Pin Map”.</p>
+
+  <p>Bali Pin Map is a trip-planning map for Bali. It has no user accounts, no advertising and no analytics or tracking.
+     This page explains what information the app uses and where it goes.</p>
+
+  <h2>Your location</h2>
+  <p>Only when you tap the “show my location” button, the app asks your device for your location. It is used to draw the
+     blue dot and the 10 / 20 km rings, to count nearby places, and to measure distances. The app does not store your
+     location on its own server and does not keep a location history.</p>
+  <p>To give you the features you asked for, your current coordinates are sent to these services:</p>
+  <table>
+    <tr><th>Service</th><th>What is sent</th><th>Why</th></tr>
+    <tr><td>OpenStreetMap Nominatim (nominatim.openstreetmap.org)</td><td>Your coordinates</td><td>To show the village, district and regency you are in</td></tr>
+    <tr><td>OSRM routing on OpenStreetMap data (routing.openstreetmap.de)</td><td>Your coordinates and the destination you tapped</td><td>To calculate the road distance and route</td></tr>
+  </table>
+  <p>You can stop sharing your location at any time from the blue dot (“Stop showing my location”) or in your device settings.</p>
+
+  <h2>Searches and maps</h2>
+  <p>Text you type in the search box is sent to OpenStreetMap Nominatim and Photon (photon.komoot.io) to find places.
+     Map images are loaded from the map provider you choose (OpenStreetMap by default; Google, Esri as options), which
+     receive the usual technical data of a web request, such as your IP address.</p>
+
+  <h2>Pins and notes</h2>
+  <p>Pins, groups and notes belong to the owner of this map and are stored in its database. They are private: only someone
+     with the owner’s password can see or change them. Visitors cannot create pins without that password.</p>
+  <p>Settings such as the chosen map style and filters, and the password if you enter it, are saved only in your
+     browser’s local storage on your device.</p>
+
+  <h2>Popular places and cinemas</h2>
+  <p>The “Reference” places (with photos) and the cinema showtimes are public information gathered from Google Maps and
+     21cineplex.com. Viewing them does not send any personal information.</p>
+
+  <h2>Children</h2>
+  <p>The app is a general travel tool and is not directed at children under 13.</p>
+
+  <h2>Changes and contact</h2>
+  <p>If this policy changes, the new version will be posted on this page with a new date.
+     Questions: open an issue at <a href="https://github.com/Tranphong1011/bali-pin-map/issues">github.com/Tranphong1011/bali-pin-map/issues</a>.</p>
+</main>
+</body>
+</html>

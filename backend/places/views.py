@@ -1,4 +1,5 @@
 from django.conf import settings
+from django.http import Http404, HttpResponse, JsonResponse
 from rest_framework import status, viewsets
 from rest_framework.decorators import api_view, permission_classes
 from rest_framework.permissions import AllowAny
@@ -6,7 +7,7 @@ from rest_framework.response import Response
 
 from . import cinema, importing
 from .models import Group, Pin, RefPlace
-from .permissions import check_password
+from .permissions import AppPasswordRequired, check_password
 from .serializers import GroupSerializer, PinSerializer, RefPlaceListSerializer, RefPlaceSerializer
 
 # Thresholds for "Reference" mode
@@ -18,6 +19,7 @@ class GroupViewSet(viewsets.ModelViewSet):
     queryset = Group.objects.all()
     serializer_class = GroupSerializer
     pagination_class = None
+    permission_classes = [AppPasswordRequired]
 
 
 class PinViewSet(viewsets.ModelViewSet):
@@ -26,6 +28,7 @@ class PinViewSet(viewsets.ModelViewSet):
     queryset = Pin.objects.all()
     serializer_class = PinSerializer
     pagination_class = None
+    permission_classes = [AppPasswordRequired]
 
 
 class RefPlaceViewSet(viewsets.ReadOnlyModelViewSet):
@@ -70,3 +73,29 @@ def import_legacy(request):
         return Response(importing.import_legacy(request.data))
     except ValueError as e:
         return Response({'detail': str(e)}, status=status.HTTP_400_BAD_REQUEST)
+
+
+# ---------- Android app (Trusted Web Activity) and PWA ----------
+
+def assetlinks(request):
+    """Digital Asset Links: proves the Android app and this site have the same owner (no URL bar in the app)."""
+    return JsonResponse([{
+        'relation': ['delegate_permission/common.handle_all_urls'],
+        'target': {
+            'namespace': 'android_app',
+            'package_name': settings.ANDROID_PACKAGE,
+            'sha256_cert_fingerprints': settings.ANDROID_CERT_SHA256,
+        },
+    }], safe=False)
+
+
+def root_file(name, content_type):
+    """Serves a file of the React build from the site root (a service worker only controls its own folder and below)."""
+    def view(request):
+        path = settings.FRONTEND_DIST / name
+        if not path.exists():
+            raise Http404(name)
+        r = HttpResponse(path.read_bytes(), content_type=content_type)
+        r['Cache-Control'] = 'no-cache'
+        return r
+    return view

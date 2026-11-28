@@ -1,0 +1,19 @@
+{
+  "id": "/",
+  "name": "Bali Pin Map",
+  "short_name": "Bali Map",
+  "description": "Plan a Bali trip on a map: pin places, explore popular spots with photos, cinema showtimes, and road distances from where you are.",
+  "start_url": "/?source=app",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#ffffff",
+  "theme_color": "#ffffff",
+  "lang": "en",
+  "categories": ["travel", "navigation"],
+  "icons": [
+    { "src": "/static/icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/static/icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "/static/icons/maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

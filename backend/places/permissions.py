@@ -11,6 +11,15 @@ def check_password(given):
     return hmac.compare_digest(given.encode(), expected.encode())
 
 
+class AppPasswordRequired(BasePermission):
+    """The owner's pins and groups are private: reading them needs the password too."""
+
+    message = 'Password required.'
+
+    def has_permission(self, request, view):
+        return check_password(request.headers.get('X-App-Password', ''))
+
+
 class ReadOnlyOrAppPassword(BasePermission):
     """Anyone can read; changes need the X-App-Password header to match APP_PASSWORD."""
 
