@@ -5,7 +5,7 @@ import { BALI_CENTER, distKm } from './geo';
 import { findImages } from './images';
 import { reverseArea, reverseGeocode } from './search';
 import { roadRoute } from './routing';
-import { BUCKETS, CUISINES, REF_GRADIENT, bucketOf, cuisineOf } from './reference';
+import { BUCKETS, CUISINES, bucketOf, cuisineOf, refGradient } from './reference';
 import MapView from './components/MapView';
 import { useBackToClose, useIsMobile } from './mobile';
 import SearchPanel, { PinTo } from './components/SearchPanel';
@@ -736,7 +736,7 @@ export default function App() {
                 ) : (
                   <>
                     <span>{refPlaces ? `${filteredRef.length} places${isMobile ? '' : ' · ≥4★ · >1,000 reviews'}` : 'Loading…'}</span>
-                    <span className="grad" style={{ background: REF_GRADIENT }} />
+                    <span className="grad" style={{ background: refGradient(prefs.refBucket === 'all' ? 'other' : prefs.refBucket) }} />
                     <span className="grad-labels"><span>lower</span><span>higher rating &amp; reviews</span></span>
                   </>
                 )}
@@ -749,7 +749,10 @@ export default function App() {
               <div className="seg wrap">
                 {BUCKETS.map((b) => (
                   <button key={b.id} type="button" className={prefs.refBucket === b.id ? 'on' : ''}
-                    onClick={() => updatePrefs({ refBucket: b.id })}>{b.label}</button>
+                    style={b.color && prefs.refBucket === b.id ? { background: b.color, borderColor: b.color } : undefined}
+                    onClick={() => updatePrefs({ refBucket: b.id })}>
+                    {b.color && <span className="bdot" style={{ background: b.color }} />}{b.label}
+                  </button>
                 ))}
               </div>
               {isFood && (

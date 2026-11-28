@@ -6,7 +6,7 @@ import {
   ZoomControl, useMap, useMapEvents,
 } from 'react-leaflet';
 import { BALI_CENTER, distKm, fmtKm, nearestTo } from '../geo';
-import { refColor, refRadius, refScore } from '../reference';
+import { bucketOf, refColor, refRadius, refScore, refStroke } from '../reference';
 
 // Fingers are less precise than a mouse: enlarge the tap area of the Reference circles
 if (window.matchMedia('(pointer: coarse)').matches) L.Canvas.mergeOptions({ tolerance: 8 });
@@ -206,7 +206,7 @@ export default function MapView({
   const links = selected && !isHidden(groupOf(selected)) ? nearestTo(selected, 3, visiblePins) : [];
   const sortedRef = useMemo(
     // draw strongest last so they sit on top
-    () => (refPlaces || []).map((p) => ({ p, s: refScore(p) })).sort((a, b) => a.s - b.s),
+    () => (refPlaces || []).map((p) => ({ p, s: refScore(p), b: bucketOf(p.category) })).sort((a, b) => a.s - b.s),
     [refPlaces],
   );
   const initialLayer = BASE_LAYERS.some((l) => l.name === baseLayer) ? baseLayer : 'Google Maps';
@@ -238,7 +238,7 @@ export default function MapView({
 
       {refPlaces && (
         <LayerGroup>
-          {sortedRef.map(({ p, s }) => {
+          {sortedRef.map(({ p, s, b }) => {
             const sel = p.id === selectedRefId;
             return (
               <CircleMarker
@@ -247,8 +247,8 @@ export default function MapView({
                 bubblingMouseEvents={false}
                 radius={refRadius(s) + (sel ? 4 : 0)}
                 pathOptions={{
-                  color: sel ? '#0f172a' : '#881337', weight: sel ? 3 : 1, opacity: sel ? 1 : 0.55,
-                  fillColor: refColor(s), fillOpacity: 0.92,
+                  color: sel ? '#0f172a' : refStroke(b), weight: sel ? 3 : 1, opacity: sel ? 1 : 0.55,
+                  fillColor: refColor(s, b), fillOpacity: 0.92,
                 }}
                 eventHandlers={{ click: () => onSelectRef(p.id) }}
               >

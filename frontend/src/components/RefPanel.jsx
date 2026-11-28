@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { api } from '../api';
 import { distClass, distKm, fmtKm, nearestTo } from '../geo';
 import { fmtDuration, fmtRoad } from '../routing';
-import { CUISINES, bucketOf, cuisineOf, refColor, refScore } from '../reference';
+import { CUISINES, bucketOf, cuisineOf, refColor, refScore, refStroke } from '../reference';
 
 // Sharper version for high-density (phone) screens
 const larger = (url) => url.replace(/=[\w-]*$/, '=w800-h600-k-no');
@@ -33,7 +33,10 @@ export default function RefPanel({ refId, summary, pins, pinTo, onClose, onPin, 
     <aside className="ref-panel">
       <div className="ref-head">
         <div className="ref-title">
-          <span className="ref-dot" style={{ background: refColor(refScore(p)) }} />
+          <span className="ref-dot" style={{
+            background: refColor(refScore(p), bucketOf(p.category)),
+            boxShadow: `0 0 0 2px #fff, 0 0 0 3px ${refStroke(bucketOf(p.category))}`,
+          }} />
           <div>
             <h3>{p.name}</h3>
             <div className="ref-meta">

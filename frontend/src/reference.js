@@ -1,7 +1,16 @@
 // Styling + filtering for "Reference" places (popular Google Maps places)
 
-// Light → dark: low → high rating & review count
-const SCALE = ['#fecdd3', '#fda4af', '#fb7185', '#e11d48', '#9f1239', '#4c0519'];
+// Each category has its own hue; within it, light → dark = low → high rating & review count
+export const BUCKET_COLORS = {
+  nature: '#16a34a', // green
+  temple: '#b45309', // amber brown
+  club: '#9333ea', // purple
+  food: '#ea580c', // orange
+  sights: '#2563eb', // blue
+  stay: '#0891b2', // cyan
+  cinema: '#16a34a',
+  other: '#64748b', // slate
+};
 
 const clamp = (x) => Math.max(0, Math.min(1, x));
 
@@ -17,28 +26,34 @@ function hexToRgb(h) {
   return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
 }
 
-export function refColor(score) {
-  const x = clamp(score) * (SCALE.length - 1);
-  const i = Math.min(Math.floor(x), SCALE.length - 2);
-  const t = x - i;
-  const a = hexToRgb(SCALE[i]);
-  const b = hexToRgb(SCALE[i + 1]);
-  const c = a.map((v, k) => Math.round(v + (b[k] - v) * t));
-  return `rgb(${c.join(',')})`;
+function mix(a, b, t) {
+  const x = hexToRgb(a);
+  const y = hexToRgb(b);
+  return `rgb(${x.map((v, k) => Math.round(v + (y[k] - v) * t)).join(',')})`;
 }
 
+const baseOf = (bucket) => BUCKET_COLORS[bucket] || BUCKET_COLORS.other;
+
+/** Fill for a place: pale tint of its category colour (low score) → the colour → a deep shade (high score). */
+export function refColor(score, bucket) {
+  const t = clamp(score);
+  const base = baseOf(bucket);
+  return t < 0.5 ? mix('#ffffff', base, 0.28 + 0.72 * (t / 0.5)) : mix(base, '#000000', ((t - 0.5) / 0.5) * 0.45);
+}
+export const refStroke = (bucket) => mix(baseOf(bucket), '#000000', 0.45);
+export const refGradient = (bucket) => `linear-gradient(90deg, ${[0, 0.25, 0.5, 0.75, 1].map((t) => refColor(t, bucket)).join(', ')})`;
+
 export const refRadius = (score) => 6 + score * 6;
-export const REF_GRADIENT = `linear-gradient(90deg, ${SCALE.join(', ')})`;
 
 export const BUCKETS = [
   { id: 'all', label: 'All' },
-  { id: 'nature', label: '🌿 Nature', re: /beach|waterfall|park|hik|view|rice|lake|mountain|volcano|cliff|island|scenic|garden|forest|spring|cave|bay|nature|swing/i },
-  { id: 'temple', label: '🛕 Temples', re: /temple|shrine|pura|church|mosque|religious|monastery/i },
-  { id: 'club', label: '🍹 Beach clubs', re: /beach club|night ?club|lounge|bar\b|pub/i },
-  { id: 'food', label: '🍜 Food & drink', re: /restaurant|cafe|café|coffee|bakery|warung|food|steak|pizza|sushi|bistro|eatery|diner|brunch|grill|bbq|seafood|dessert|ice cream|juice|tea house|deli|buffet|bar & grill/i },
-  { id: 'sights', label: '📸 Sights', re: /attraction|museum|gallery|palace|monument|zoo|market|cultural|theater|theatre|landmark|historical|art|sanctuary|safari|water park|amusement|tour/i },
-  { id: 'cinema', label: '🎬 Cinema' }, // showtimes from /api/cinema/, not Google places
-  { id: 'stay', label: '🛏️ Stays', re: /hotel|hostel|resort|villa|guest ?house|homestay|\binn\b|lodg|bungalow|accommodation|apartment|glamping|motel|bed & breakfast|cottage|losmen/i },
+  { id: 'nature', color: BUCKET_COLORS.nature, label: '🌿 Nature', re: /beach|waterfall|park|hik|view|rice|lake|mountain|volcano|cliff|island|scenic|garden|forest|spring|cave|bay|nature|swing/i },
+  { id: 'temple', color: BUCKET_COLORS.temple, label: '🛕 Temples', re: /temple|shrine|pura|church|mosque|religious|monastery/i },
+  { id: 'club', color: BUCKET_COLORS.club, label: '🍹 Beach clubs', re: /beach club|night ?club|lounge|bar\b|pub/i },
+  { id: 'food', color: BUCKET_COLORS.food, label: '🍜 Food & drink', re: /restaurant|cafe|café|coffee|bakery|warung|food|steak|pizza|sushi|bistro|eatery|diner|brunch|grill|bbq|seafood|dessert|ice cream|juice|tea house|deli|buffet|bar & grill/i },
+  { id: 'sights', color: BUCKET_COLORS.sights, label: '📸 Sights', re: /attraction|museum|gallery|palace|monument|zoo|market|cultural|theater|theatre|landmark|historical|art|sanctuary|safari|water park|amusement|tour/i },
+  { id: 'cinema', color: BUCKET_COLORS.cinema, label: '🎬 Cinema' }, // showtimes from /api/cinema/, not Google places
+  { id: 'stay', color: BUCKET_COLORS.stay, label: '🛏️ Stays', re: /hotel|hostel|resort|villa|guest ?house|homestay|\binn\b|lodg|bungalow|accommodation|apartment|glamping|motel|bed & breakfast|cottage|losmen/i },
 ];
 
 // Matching priority differs from display order: "Beach club" must not land in Nature,
