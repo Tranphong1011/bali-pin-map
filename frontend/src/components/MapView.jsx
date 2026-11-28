@@ -43,10 +43,21 @@ function pinIcon(color, label, selected) {
   return icon;
 }
 
+const RINGS = [ // drawn largest first
+  { km: 20, line: '#d97706', fill: '#f59e0b', fillOpacity: 0.06 },
+  { km: 10, line: '#0d9488', fill: '#14b8a6', fillOpacity: 0.09 },
+];
+const ringLabel = (r) => L.divIcon({
+  className: 'ring-label', iconSize: [52, 20], iconAnchor: [26, 10],
+  html: `<span style="color:${r.line};border-color:${r.line}">${r.km} km</span>`,
+});
+const RING_ICONS = Object.fromEntries(RINGS.map((r) => [r.km, ringLabel(r)]));
+const TARGET_ICON = L.divIcon({ className: 'target-marker', iconSize: [24, 24], iconAnchor: [12, 12], html: '<span class="target-dot"></span>' });
+
 const ME_ICON = L.divIcon({ className: 'me-marker', iconSize: [22, 22], iconAnchor: [11, 11], html: '<span class="me-dot"></span>' });
 
 /** "Show my location" button, as a Leaflet control under the layer switcher. */
-function LocateControl({ active, busy, onClick, area }) {
+function LocateControl({ active, busy, onClick, area, rings, onToggleRings, nearby, refOn, onShowRef }) {
   const map = useMap();
   const [el, setEl] = useState(null);
   const [info, setInfo] = useState(false);
@@ -76,6 +87,16 @@ function LocateControl({ active, busy, onClick, area }) {
       </svg>
     </button>
     {active && (
+      <button type="button" className={'locate-btn rings-btn' + (rings ? ' on' : '')} onClick={onToggleRings}
+        title={rings ? 'Hide the 10 / 20 km rings' : 'Show 10 / 20 km rings around me'} aria-label="10 and 20 km rings" aria-pressed={rings}>
+        <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true">
+          <circle cx="12" cy="12" r="10" fill="none" stroke="currentColor" strokeWidth="1.8" strokeDasharray="3 2.4" />
+          <circle cx="12" cy="12" r="5.6" fill="none" stroke="currentColor" strokeWidth="1.8" />
+          <circle cx="12" cy="12" r="1.8" fill="currentColor" />
+        </svg>
+      </button>
+    )}
+    {active && (
       <button type="button" className={'locate-btn info-btn' + (info ? ' on' : '')} onClick={() => setInfo((v) => !v)}
         title="Where am I? (area, district, regency)" aria-label="Where am I" aria-expanded={info}>
         <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true">
@@ -85,13 +106,13 @@ function LocateControl({ active, busy, onClick, area }) {
         </svg>
       </button>
     )}
-    {active && info && <AreaCard area={area} onClose={() => setInfo(false)} />}
+    {active && info && <AreaCard area={area} nearby={nearby} refOn={refOn} onShowRef={onShowRef} onClose={() => setInfo(false)} />}
     </>,
     el,
   );
 }
 
-function AreaCard({ area, onClose }) {
+function AreaCard({ area, nearby, refOn, onShowRef, onClose }) {
   const rows = area ? [
     ['Village · Desa', area.village],
     ['District · Kecamatan', area.district],
@@ -115,6 +136,24 @@ function AreaCard({ area, onClose }) {
         </>
       ) : (
         <div className="area-title muted">{area?.failed ? 'Could not look up this area' : 'Finding your area…'}</div>
+      )}
+      {nearby && (
+        <div className="area-near">
+          <div className="area-near-h">Nearby</div>
+          {RINGS.slice().reverse().map((r) => (
+            <div key={r.km} className="area-near-row">
+              <span className="ring-swatch" style={{ borderColor: r.line, background: `${r.fill}33` }} />
+              <span>Within {r.km} km</span>
+              <b>
+                {nearby.loaded ? `${nearby[`ref${r.km}`]} popular` : '…'}
+                {nearby[`pins${r.km}`] ? ` · ${nearby[`pins${r.km}`]} pinned` : ''}
+              </b>
+            </div>
+          ))}
+          {!refOn && nearby.ref20 > 0 && (
+            <button type="button" className="btn sm full area-show" onClick={onShowRef}>⭐ Show popular places</button>
+          )}
+        </div>
       )}
       <div className="area-foot">
         <span className={'live-dot' + (area?.loading ? ' busy' : '')} />
@@ -145,7 +184,8 @@ function MapEvents({ onBaseLayerChange, onContextMenu, onMapClick }) {
 export default function MapView({
   setMap, pins, groupOf, isHidden, selectedPinId, onSelectPin, onMovePin, showLabels,
   baseLayer, onBaseLayerChange, preview, refPlaces, selectedRefId, onSelectRef, onPinHere, onMapClick, isMobile,
-  me, area, locating, onLocate, onStopLocate,
+  me, area, locating, onLocate, onStopLocate, rings, onToggleRings, nearby, refOn, onShowRef,
+  target, route, onMoveTarget,
 }) {
   const [ctx, setCtx] = useState(null); // { pos, me } popup: right-click / long-press, or a tap on my location
   const visiblePins = useMemo(() => pins.filter((p) => !isHidden(groupOf(p))), [pins, groupOf, isHidden]);
@@ -168,9 +208,20 @@ export default function MapView({
           </LayersControl.BaseLayer>
         ))}
       </LayersControl>
-      <LocateControl active={!!me} busy={locating && !me} onClick={onLocate} area={area} />
+      <LocateControl active={!!me} busy={locating && !me} onClick={onLocate} area={area}
+        rings={rings} onToggleRings={onToggleRings} nearby={nearby} refOn={refOn} onShowRef={onShowRef} />
       <ScaleControl imperial={false} />
-      <MapEvents onBaseLayerChange={onBaseLayerChange} onContextMenu={(pos) => setCtx({ pos })} onMapClick={onMapClick} />
+      <MapEvents onBaseLayerChange={onBaseLayerChange} onContextMenu={(pos) => setCtx({ pos })}
+        onMapClick={(e) => { if (!ctx) onMapClick(e); }} />
+
+      {me && rings && RINGS.map((r) => (
+        <Circle key={r.km} center={[me.lat, me.lng]} radius={r.km * 1000} interactive={false}
+          pathOptions={{ color: r.line, weight: 1.5, opacity: 0.6, dashArray: '7 6', fillColor: r.fill, fillOpacity: r.fillOpacity }} />
+      ))}
+      {me && rings && RINGS.map((r) => (
+        <Marker key={r.km} position={[me.lat + r.km / 111.32, me.lng]} icon={RING_ICONS[r.km]}
+          interactive={false} keyboard={false} />
+      ))}
 
       {refPlaces && (
         <LayerGroup>
@@ -238,6 +289,22 @@ export default function MapView({
           pathOptions={{ color: '#0ea5e9', weight: 4, fillColor: '#fff', fillOpacity: 1 }}>
           <Tooltip permanent direction="top" offset={[0, -12]} className="pin-label preview">{preview.name}</Tooltip>
         </CircleMarker>
+      )}
+
+      {target && me && (
+        route?.coords ? (
+          <>
+            <Polyline positions={route.coords} interactive={false} pathOptions={{ color: '#fff', weight: 9, opacity: 0.9 }} />
+            <Polyline positions={route.coords} interactive={false} pathOptions={{ color: '#1a73e8', weight: 5, opacity: 0.95 }} />
+          </>
+        ) : (
+          <Polyline positions={[[me.lat, me.lng], [target.lat, target.lng]]} interactive={false}
+            pathOptions={{ color: '#64748b', weight: 2, opacity: 0.8, dashArray: '4 6' }} />
+        )
+      )}
+      {target && (
+        <Marker position={[target.lat, target.lng]} icon={TARGET_ICON} draggable zIndexOffset={900} keyboard={false}
+          eventHandlers={{ dragend: (e) => onMoveTarget(e.target.getLatLng()) }} />
       )}
 
       {me && (

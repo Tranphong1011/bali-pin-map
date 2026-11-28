@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { dirUrl, distClass, distKm, fmtKm, gmapsUrl } from '../geo';
 import { gimagesUrl } from '../images';
 
-export default function PinDetail({ pin, index, total, groups, groupOf, pins, me, imagesLoading, onBack, onStep, onUpdate,
+export default function PinDetail({ pin, index, total, groups, groupOf, pins, me, onRouteTo, imagesLoading, onBack, onStep, onUpdate,
   onUnpin, onMoreImages, onAddImage, onRemoveImage, onOpenImage, onSelect, onOpenRef, toast }) {
   const g = groupOf(pin);
   const [name, setName] = useState(pin.name);
@@ -105,11 +105,11 @@ export default function PinDetail({ pin, index, total, groups, groupOf, pins, me
       </div>
       <ul className="dist-list">
         {me && (
-          <li className="from-me">
+          <li className="from-me" onClick={() => onRouteTo(pin)} title="Road distance and route on the map">
             <span className="dot me" />
-            <span className="nm">From your location</span>
+            <span className="nm">From your location <span className="muted">· 🛣 road →</span></span>
             <b className={distClass(distKm(me, pin))}>{fmtKm(distKm(me, pin))}</b>
-            <a href={dirUrl(me, pin)} target="_blank" rel="noopener noreferrer" title="Google Maps directions from you">🚗</a>
+            <a href={dirUrl(me, pin)} target="_blank" rel="noopener noreferrer" title="Google Maps directions from you" onClick={(e) => e.stopPropagation()}>🚗</a>
           </li>
         )}
         {others.length ? others.map(({ o, d }) => (

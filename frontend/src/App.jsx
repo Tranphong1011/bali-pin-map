@@ -4,6 +4,7 @@ import { api, AuthError, getPassword, setPassword } from './api';
 import { BALI_CENTER, distKm } from './geo';
 import { findImages } from './images';
 import { reverseArea, reverseGeocode } from './search';
+import { roadRoute } from './routing';
 import { BUCKETS, REF_GRADIENT, bucketOf } from './reference';
 import MapView from './components/MapView';
 import { useBackToClose, useIsMobile } from './mobile';
@@ -12,6 +13,7 @@ import Sheet, { HALF_RATIO } from './components/Sheet';
 import PinList, { GroupChips } from './components/PinList';
 import PinDetail from './components/PinDetail';
 import RefPanel from './components/RefPanel';
+import RouteCard from './components/RouteCard';
 import { GroupDialog, Lightbox, PasswordDialog } from './components/Dialogs';
 
 const PREFS_KEY = 'baliPinMap.prefs';
@@ -19,7 +21,7 @@ const LEGACY_KEY = 'baliPinMap.v1';
 const UNGROUPED = { id: null, name: 'Ungrouped', color: '#64748b' };
 const DEFAULT_PREFS = {
   hiddenGroups: [], showLabels: true, baseLayer: 'Google Maps', activeGroup: 'none',
-  refOn: false, refArea: 'all', refBucket: 'all',
+  refOn: false, refArea: 'all', refBucket: 'all', rings: true, travelMode: 'car',
 };
 
 const groupKey = (g) => String(g.id ?? 'none');
@@ -94,11 +96,13 @@ export default function App() {
     });
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
+  const [me, setMe] = useState(null); // { lat, lng, acc } while location is on
+  const wantRef = prefs.refOn || !!me; // my location also needs them, for the "nearby" counts
   useEffect(() => {
-    if (prefs.refOn && refPlaces === null) {
+    if (wantRef && refPlaces === null) {
       api.reference().then(setRefPlaces).catch((e) => toast('Could not load reference places: ' + e.message));
     }
-  }, [prefs.refOn, refPlaces, toast]);
+  }, [wantRef, refPlaces, toast]);
 
   // ---------- auth ----------
   const askPassword = () => new Promise((resolve) => setPwPrompt({ resolve }));
@@ -180,8 +184,29 @@ export default function App() {
     map.flyTo(target, z, { duration: 0.6 });
   };
 
+  /** Frames bounds in the part of the map that nothing covers. onlyIfHidden: do nothing when already in view. */
+  const fitView = (bounds, extraBottom = 0, onlyIfHidden = false) => {
+    if (!map) return;
+    const c = isMobile ? coveredBy('peek') : { top: 0, bottom: 0 };
+    const side = isMobile ? 24 : 50;
+    const tl = [side, c.top + side];
+    const br = [side, c.bottom + extraBottom + side];
+    if (onlyIfHidden) {
+      const s = map.getSize();
+      const a = map.latLngToContainerPoint(bounds.getNorthWest());
+      const b = map.latLngToContainerPoint(bounds.getSouthEast());
+      if (a.x >= tl[0] && a.y >= tl[1] && b.x <= s.x - br[0] && b.y <= s.y - br[1]) return;
+    }
+    map.flyToBounds(bounds, { paddingTopLeft: tl, paddingBottomRight: br, maxZoom: 16, duration: 0.6 });
+  };
+
   // ---------- my location ----------
-  const [me, setMe] = useState(null); // { lat, lng, acc } while location is on
+  const ringsOn = prefs.rings !== false;
+  const showRings = (pos) => fitView(L.latLng(pos.lat, pos.lng).toBounds(2 * 20000)); // the 20 km ring
+  const toggleRings = () => {
+    updatePrefs({ rings: !ringsOn });
+    if (!ringsOn && me) { if (isMobile) setSnap('peek'); showRings(me); }
+  };
   const [locating, setLocating] = useState(false);
   const watchId = useRef(null);
   const gotFix = useRef(false);
@@ -209,10 +234,48 @@ export default function App() {
       .catch(() => { g.at = null; done((o) => ({ ...o, loading: false, failed: !o?.province })); });
   }, [me]);
 
+  // Popular places and pins inside the 10 / 20 km rings
+  const nearby = useMemo(() => {
+    if (!me) return null;
+    const within = (list, km) => list.filter((p) => distKm(me, p) <= km).length;
+    const ref = refPlaces || [];
+    return { loaded: !!refPlaces, ref10: within(ref, 10), ref20: within(ref, 20), pins10: within(pins, 10), pins20: within(pins, 20) };
+  }, [me, refPlaces, pins]);
+
+  // ---------- road distance to the red dot ----------
+  const [target, setTarget] = useState(null); // { lat, lng } of the red dot
+  const [route, setRoute] = useState(null); // { loading } | { km, min, coords, ferry, offRoad } | { error }
+  const meRef = useRef(me);
+  meRef.current = me;
+  const hasMe = !!me;
+  useEffect(() => { if (!hasMe) setTarget(null); }, [hasMe]);
+  useEffect(() => {
+    const from = meRef.current;
+    if (!target || !from) { setRoute(null); return undefined; }
+    const ac = new AbortController();
+    setRoute({ loading: true });
+    roadRoute(from, target, prefs.travelMode, ac.signal)
+      .then((r) => {
+        setRoute(r || { error: 'No road route to this spot (sea or no roads nearby?)' });
+        if (r) {
+          const card = document.querySelector('.route-card')?.offsetHeight || 130;
+          fitView(L.latLngBounds(r.coords).extend([from.lat, from.lng]), card + 16, true);
+        }
+      })
+      .catch((e) => { if (e.name !== 'AbortError') setRoute({ error: 'Could not reach the routing service. Check your connection' }); });
+    return () => ac.abort();
+  }, [target, prefs.travelMode]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const routeTo = (p) => {
+    if (isMobile) setSnap('peek');
+    setTarget({ lat: p.lat, lng: p.lng });
+  };
+
   const locate = () => {
     if (me) { // already on: re-center
       if (isMobile) setSnap('peek');
-      flyTo(me.lat, me.lng, 15, 'peek');
+      if (ringsOn) showRings(me);
+      else flyTo(me.lat, me.lng, 15, 'peek');
       return;
     }
     if (watchId.current != null) return; // waiting for the first fix
@@ -229,8 +292,10 @@ export default function App() {
         if (gotFix.current) return;
         gotFix.current = true;
         if (isMobile) setSnap('peek');
-        flyTo(pos.lat, pos.lng, 15, 'peek');
-        if (pos.acc > 1000) toast(`📍 Approximate location (±${Math.round(pos.acc / 1000)} km)`);
+        if (ringsOn) showRings(pos);
+        else flyTo(pos.lat, pos.lng, 15, 'peek');
+        toast(pos.acc > 1000 ? `📍 Approximate location (±${Math.round(pos.acc / 1000)} km)`
+          : `📍 Tap${isMobile ? '' : ' / click'} anywhere on the map for the road distance from you`);
       },
       (err) => {
         if (gotFix.current && err.code !== err.PERMISSION_DENIED) return; // keep the last known position
@@ -510,7 +575,7 @@ export default function App() {
       {selectedPin ? (
         <PinDetail
           pin={selectedPin} index={pins.indexOf(selectedPin) + 1} total={pins.length} groups={groups}
-          groupOf={groupOf} pins={pins} me={me} imagesLoading={imagesLoading.has(selectedPin.id)} toast={toast}
+          groupOf={groupOf} pins={pins} me={me} onRouteTo={routeTo} imagesLoading={imagesLoading.has(selectedPin.id)} toast={toast}
           onBack={() => setSelectedPinId(null)} onStep={stepPin} onUpdate={updatePin} onUnpin={unpin}
           onMoreImages={(p) => loadImages(p, true)} onAddImage={addImage} onRemoveImage={removeImage}
           onOpenImage={(items, index) => setLightbox({ items, index })} onSelect={selectPin}
@@ -562,7 +627,13 @@ export default function App() {
           preview={preview} refPlaces={prefs.refOn ? filteredRef : null} selectedRefId={selectedRefId}
           onSelectRef={selectRef} onPinHere={pinHere} isMobile={isMobile}
           me={me} area={area} locating={locating} onLocate={locate} onStopLocate={stopLocate}
-          onMapClick={() => isMobile && setSnap('peek')}
+          rings={ringsOn} onToggleRings={toggleRings} nearby={nearby} refOn={prefs.refOn}
+          onShowRef={() => { if (!prefs.refOn) toggleRef(); if (me) showRings(me); }}
+          target={target} route={route} onMoveTarget={(ll) => setTarget({ lat: ll.lat, lng: ll.lng })}
+          onMapClick={(e) => {
+            if (isMobile && snap !== 'peek') { setSnap('peek'); return; } // first tap only lowers the sheet
+            if (me) setTarget({ lat: e.latlng.lat, lng: e.latlng.lng });
+          }}
         />
 
         <div className="ref-toolbar">
@@ -592,6 +663,15 @@ export default function App() {
             </div>
           )}
         </div>
+
+        {target && (
+          <RouteCard target={target} route={route} me={me} mode={prefs.travelMode}
+            onMode={(m) => updatePrefs({ travelMode: m })} onClose={() => setTarget(null)}
+            onPin={() => { pinHere(L.latLng(target.lat, target.lng)); setTarget(null); }}
+            style={isMobile ? { // phones: only above the lowered sheet, so the card never hides the map
+              bottom: (selectedRefId || selectedPin ? 124 : 80) + 10, display: snap === 'peek' ? undefined : 'none',
+            } : undefined} />
+        )}
 
         {!isMobile && refPanel}
       </main>
