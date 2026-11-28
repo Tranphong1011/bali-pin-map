@@ -14,6 +14,7 @@ urlpatterns = [
     path('admin/', admin.site.urls),
     path('api/auth/', views.auth),
     path('api/import/', views.import_legacy),
+    path('api/cinema/', views.cinema_schedule),
     path('api/', include(router.urls)),
     # Everything else is the React app (built into frontend/dist)
     re_path(r'^(?!api/|admin/|static/).*$', TemplateView.as_view(template_name='index.html')),

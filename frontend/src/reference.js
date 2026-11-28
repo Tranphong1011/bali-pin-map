@@ -37,6 +37,7 @@ export const BUCKETS = [
   { id: 'club', label: '🍹 Beach clubs', re: /beach club|night ?club|lounge|bar\b|pub/i },
   { id: 'food', label: '🍜 Food & drink', re: /restaurant|cafe|café|coffee|bakery|warung|food|steak|pizza|sushi|bistro|eatery|diner|brunch|grill|bbq|seafood|dessert|ice cream|juice|tea house|deli|buffet|bar & grill/i },
   { id: 'sights', label: '📸 Sights', re: /attraction|museum|gallery|palace|monument|zoo|market|cultural|theater|theatre|landmark|historical|art|sanctuary|safari|water park|amusement|tour/i },
+  { id: 'cinema', label: '🎬 Cinema' }, // showtimes from /api/cinema/, not Google places
   { id: 'stay', label: '🛏️ Stays', re: /hotel|hostel|resort|villa|guest ?house|homestay|\binn\b|lodg|bungalow|accommodation|apartment|glamping|motel|bed & breakfast|cottage|losmen/i },
 ];
 

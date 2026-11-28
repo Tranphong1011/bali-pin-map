@@ -69,3 +69,32 @@ class ImportTests(APITestCase):
         self.assertEqual(Pin.objects.get(name='Kelingking').group.name, 'Day 2')
         # importing again doesn't duplicate
         self.assertEqual(self.client.post('/api/import/', data, format='json').json()['added'], 0)
+
+
+class CinemaParserTests(APITestCase):
+    """The 21cineplex page format the cinema schedule depends on (no network)."""
+
+    CITY = '<a href="https://21cineplex.com/theater/bioskop-beachwalk-xxi,325,DPRBEWA.htm">BEACHWALK XXI</a>'
+    PAGE = '''<meta name="description" content="Beach Walk Lantai 2
+Jl. Pantai Kuta" /><meta property="og:title" content="BEACHWALK XXI - CINEMA 21"/>
+<iframe src="https://www.google.com/maps/ms?ll=-8.716588,115.169001&amp;z=15"></iframe>
+<div class="list-movie"><img src="https://media.21cineplex.com/p.jpg" alt="26HEXD"/><p>109 Minutes</p>
+<img src="https://21cineplex.com//theme/v5/assets/img/icons/labels/su.png" alt="SEMUA UMUR" /><h3>Hexed</h3>
+<a data-url ="https://m.21cineplex.com/gui.login.php?booking=DPRBEWA|26HEXD|2|60000|28-11-2026|12:20|" class="x">12:20</a>
+<a data-url ="https://m.21cineplex.com/gui.login.php?booking=DPRPRBW|26HEXD|2|150000|28-11-2026|19:00|" class="x">19:00</a>
+</div>'''
+
+    def test_parse(self):
+        from unittest import mock
+
+        from places import cinema
+        pages = {cinema.CITY_URL: self.CITY, 'https://21cineplex.com/theater/bioskop-beachwalk-xxi,325,DPRBEWA.htm': self.PAGE}
+        with mock.patch.object(cinema, '_get', side_effect=lambda u: pages[u]):
+            d = cinema.fetch_schedule()
+        self.assertEqual(len(d['cinemas']), 1)
+        c = d['cinemas'][0]
+        self.assertEqual((c['name'], c['lat'], c['halls']), ('Beachwalk', -8.716588, ['XXI', 'Premiere']))
+        m = d['movies'][0]
+        self.assertEqual((m['title'], m['minutes'], m['age']), ('Hexed', 109, 'Semua Umur'))
+        self.assertEqual([(s['time'], s['hall'], s['date']) for s in m['shows']],
+                         [('12:20', 'XXI', '2026-11-28'), ('19:00', 'Premiere', '2026-11-28')])

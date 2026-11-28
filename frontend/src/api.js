@@ -47,6 +47,7 @@ export const api = {
 
   reference: () => request('GET', '/api/reference/'),
   referenceDetail: (id) => request('GET', `/api/reference/${id}/`),
+  cinema: () => request('GET', '/api/cinema/'),
 
   importLegacy: (data) => request('POST', '/api/import/', data),
 };

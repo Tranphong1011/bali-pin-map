@@ -54,6 +54,19 @@ const ringLabel = (r) => L.divIcon({
 const RING_ICONS = Object.fromEntries(RINGS.map((r) => [r.km, ringLabel(r)]));
 const TARGET_ICON = L.divIcon({ className: 'target-marker', iconSize: [24, 24], iconAnchor: [12, 12], html: '<span class="target-dot"></span>' });
 
+const cinemaIcons = new Map();
+function cinemaIcon(match, sel) {
+  const key = `${match}|${sel}`;
+  if (!cinemaIcons.has(key)) {
+    const s = sel ? 38 : 30;
+    cinemaIcons.set(key, L.divIcon({
+      className: 'cin-marker-wrap', iconSize: [s, s], iconAnchor: [s / 2, s / 2],
+      html: `<span class="cin-marker${match ? ' on' : ''}${sel ? ' sel' : ''}">🎬</span>`,
+    }));
+  }
+  return cinemaIcons.get(key);
+}
+
 const ME_ICON = L.divIcon({ className: 'me-marker', iconSize: [22, 22], iconAnchor: [11, 11], html: '<span class="me-dot"></span>' });
 
 /** "Show my location" button, as a Leaflet control under the layer switcher. */
@@ -185,7 +198,7 @@ export default function MapView({
   setMap, pins, groupOf, isHidden, selectedPinId, onSelectPin, onMovePin, showLabels,
   baseLayer, onBaseLayerChange, preview, refPlaces, selectedRefId, onSelectRef, onPinHere, onMapClick, isMobile,
   me, area, locating, onLocate, onStopLocate, rings, onToggleRings, nearby, refOn, onShowRef,
-  target, route, onMoveTarget,
+  target, route, onMoveTarget, cinemas, selectedCinema, onSelectCinema,
 }) {
   const [ctx, setCtx] = useState(null); // { pos, me } popup: right-click / long-press, or a tap on my location
   const visiblePins = useMemo(() => pins.filter((p) => !isHidden(groupOf(p))), [pins, groupOf, isHidden]);
@@ -279,6 +292,19 @@ export default function MapView({
             <Tooltip permanent={showLabels || sel} direction="top" offset={[0, sel ? -50 : -40]}
               className={'pin-label' + (sel ? ' sel' : '')}>
               {p.name}
+            </Tooltip>
+          </Marker>
+        );
+      })}
+
+      {cinemas && cinemas.map((c) => {
+        const sel = c.id === selectedCinema;
+        return (
+          <Marker key={`cin-${c.id}-${c.match}-${sel}`} position={[c.lat, c.lng]} icon={cinemaIcon(c.match, sel)}
+            zIndexOffset={sel ? 950 : c.match ? 800 : 300} eventHandlers={{ click: () => onSelectCinema(c) }}>
+            <Tooltip permanent={c.match || sel} direction="top" offset={[0, sel ? -20 : -16]}
+              className={'pin-label cinema-label' + (c.match ? ' match' : '') + (sel ? ' sel' : '')}>
+              {c.name}{c.next ? ` · next ${c.next}` : ''}
             </Tooltip>
           </Marker>
         );

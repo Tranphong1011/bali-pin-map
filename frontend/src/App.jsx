@@ -14,6 +14,8 @@ import PinList, { GroupChips } from './components/PinList';
 import PinDetail from './components/PinDetail';
 import RefPanel from './components/RefPanel';
 import RouteCard from './components/RouteCard';
+import CinemaPanel from './components/CinemaPanel';
+import { baliNow, cinemaView } from './cinema';
 import { GroupDialog, Lightbox, PasswordDialog } from './components/Dialogs';
 
 const PREFS_KEY = 'baliPinMap.prefs';
@@ -180,6 +182,9 @@ export default function App() {
     if (isMobile) {
       const c = coveredBy(sheet);
       target = map.unproject(map.project(target, z).add([0, (c.bottom - c.top) / 2]), z);
+    } else {
+      const panel = document.querySelector('.ref-panel'); // desktop side panel over the right of the map
+      if (panel) target = map.unproject(map.project(target, z).add([panel.offsetWidth / 2, 0]), z);
     }
     map.flyTo(target, z, { duration: 0.6 });
   };
@@ -455,6 +460,38 @@ export default function App() {
     && (!isFood || prefs.refCuisine === 'all' || cuisineOf(p) === prefs.refCuisine)),
   [refPlaces, prefs.refArea, prefs.refBucket, prefs.refCuisine]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  // ---------- cinema: movie + start time → cinemas still showing it ----------
+  const cinemaOn = prefs.refOn && prefs.refBucket === 'cinema';
+  const [cinemaData, setCinemaData] = useState(null);
+  const [cinemaErr, setCinemaErr] = useState('');
+  const [cinSel, setCinSel] = useState({ date: null, from: '00:00', film: null, cinema: null });
+  const cinemaLoadedAt = useRef(0);
+  useEffect(() => {
+    if (!cinemaOn) return;
+    setSelectedRefId(null);
+    if (isMobile) { setSelectedPinId(null); setSnap('half'); }
+    if (Date.now() - cinemaLoadedAt.current < 20 * 60e3) return; // the server refreshes every 30 min
+    setCinemaErr('');
+    api.cinema().then((d) => {
+      cinemaLoadedAt.current = Date.now();
+      setCinemaData(d);
+      setCinSel((s) => {
+        const date = d.dates.includes(s.date) ? s.date : d.dates.includes(d.today) ? d.today : d.dates[0];
+        return { ...s, date, from: date === d.today ? baliNow() : s.from };
+      });
+      const pts = d.cinemas.map((c) => [c.lat, c.lng]);
+      if (pts.length) setTimeout(() => fitView(L.latLngBounds(pts), isMobile ? window.innerHeight * HALF_RATIO - 96 : 0), 50);
+    }).catch((e) => setCinemaErr(`Could not load the cinema schedule: ${e.message}`));
+  }, [cinemaOn]); // eslint-disable-line react-hooks/exhaustive-deps
+  const cinView = useMemo(() => (cinemaData && cinSel.date ? cinemaView(cinemaData, cinSel) : null), [cinemaData, cinSel]);
+  const updCin = (patch) => setCinSel((s) => ({ ...s, ...patch }));
+  const focusCinema = (c) => {
+    updCin({ cinema: c.id });
+    if (isMobile) { setSelectedPinId(null); setSelectedRefId(null); }
+    flyTo(c.lat, c.lng, 13, 'half');
+    if (isMobile) setSnap('half');
+  };
+
   // Phones: the filters are one swipeable row, so bring the cuisine chips into view when Food is chosen
   useEffect(() => {
     if (!isFood || !isMobile) return;
@@ -636,6 +673,11 @@ export default function App() {
     </>
   );
 
+  const cinemaPanel = cinemaOn && (
+    <CinemaPanel data={cinemaData} error={cinemaErr} view={cinView} sel={cinSel} onSel={updCin} me={me}
+      onClose={() => updatePrefs({ refBucket: 'all' })} onFocusCinema={focusCinema} onRoute={routeTo} />
+  );
+
   const refPanel = selectedRefId && (
     <RefPanel key={selectedRefId} refId={selectedRefId} summary={refSummary} pins={pins} pinTo={isMobile ? pinTo : null}
       me={me} route={target?.refId === selectedRefId ? route : null} mode={prefs.travelMode} onShowRoute={showRoute}
@@ -650,8 +692,8 @@ export default function App() {
         <>
           <div className="m-top">{search}</div>
           <Sheet snap={snap} onSnap={setSnap} peek={selectedRefId || selectedPin ? 124 : 80}
-            head={!selectedRefId && !selectedPin && header}>
-            {refPanel || body}
+            head={!selectedRefId && !selectedPin && !cinemaOn && header}>
+            {refPanel || (cinemaOn && !selectedPin ? cinemaPanel : body)}
           </Sheet>
         </>
       ) : (
@@ -672,6 +714,7 @@ export default function App() {
           me={me} area={area} locating={locating} onLocate={locate} onStopLocate={stopLocate}
           rings={ringsOn} onToggleRings={toggleRings} nearby={nearby} refOn={prefs.refOn}
           onShowRef={() => { if (!prefs.refOn) toggleRef(); if (me) showRings(me); }}
+          cinemas={cinemaOn && cinView ? cinView.cinemas : null} selectedCinema={cinSel.cinema} onSelectCinema={focusCinema}
           target={target} route={route} onMoveTarget={(ll) => setTarget({ lat: ll.lat, lng: ll.lng })}
           onMapClick={(e) => {
             if (isMobile && snap !== 'peek') { setSnap('peek'); return; } // first tap only lowers the sheet
@@ -688,9 +731,15 @@ export default function App() {
           {prefs.refOn && (
             <div className="ref-filters">
               <div className="ref-legend">
-                <span>{refPlaces ? `${filteredRef.length} places${isMobile ? '' : ' · ≥4★ · >1,000 reviews'}` : 'Loading…'}</span>
-                <span className="grad" style={{ background: REF_GRADIENT }} />
-                <span className="grad-labels"><span>lower</span><span>higher rating &amp; reviews</span></span>
+                {cinemaOn ? (
+                  <span>{cinView ? `🟢 ${cinView.cinemas.filter((c) => c.match).length} of ${cinView.cinemas.length} cinemas match` : 'Loading showtimes…'}</span>
+                ) : (
+                  <>
+                    <span>{refPlaces ? `${filteredRef.length} places${isMobile ? '' : ' · ≥4★ · >1,000 reviews'}` : 'Loading…'}</span>
+                    <span className="grad" style={{ background: REF_GRADIENT }} />
+                    <span className="grad-labels"><span>lower</span><span>higher rating &amp; reviews</span></span>
+                  </>
+                )}
               </div>
               <div className="seg">
                 {[['all', 'All'], ['bali', 'Bali'], ['penida', 'Nusa Penida']].map(([v, l]) => (
@@ -723,10 +772,10 @@ export default function App() {
             onPin={() => { pinHere(L.latLng(target.lat, target.lng)); setTarget(null); }}
             style={isMobile ? { // phones: only above the lowered sheet, so the card never hides the map
               bottom: (selectedRefId || selectedPin ? 124 : 80) + 10, display: snap === 'peek' ? undefined : 'none',
-            } : undefined} />
+            } : cinemaOn ? { left: 'calc(50% - 200px)' } : undefined} />
         )}
 
-        {!isMobile && refPanel}
+        {!isMobile && (refPanel || (cinemaOn && cinemaPanel))}
       </main>
 
       {groupDlg && (
