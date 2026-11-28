@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { dirUrl, distClass, distKm, fmtKm, gmapsUrl } from '../geo';
 import { gimagesUrl } from '../images';
 
-export default function PinDetail({ pin, index, total, groups, groupOf, pins, imagesLoading, onBack, onStep, onUpdate,
+export default function PinDetail({ pin, index, total, groups, groupOf, pins, me, imagesLoading, onBack, onStep, onUpdate,
   onUnpin, onMoreImages, onAddImage, onRemoveImage, onOpenImage, onSelect, onOpenRef, toast }) {
   const g = groupOf(pin);
   const [name, setName] = useState(pin.name);
@@ -104,6 +104,14 @@ export default function PinDetail({ pin, index, total, groups, groupOf, pins, im
         <span className="muted">(straight line)</span>
       </div>
       <ul className="dist-list">
+        {me && (
+          <li className="from-me">
+            <span className="dot me" />
+            <span className="nm">From your location</span>
+            <b className={distClass(distKm(me, pin))}>{fmtKm(distKm(me, pin))}</b>
+            <a href={dirUrl(me, pin)} target="_blank" rel="noopener noreferrer" title="Google Maps directions from you">🚗</a>
+          </li>
+        )}
         {others.length ? others.map(({ o, d }) => (
           <li key={o.id} onClick={() => onSelect(o.id)}>
             <span className="dot" style={{ background: groupOf(o).color }} />

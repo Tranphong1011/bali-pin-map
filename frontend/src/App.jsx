@@ -180,6 +180,54 @@ export default function App() {
     map.flyTo(target, z, { duration: 0.6 });
   };
 
+  // ---------- my location ----------
+  const [me, setMe] = useState(null); // { lat, lng, acc } while location is on
+  const [locating, setLocating] = useState(false);
+  const watchId = useRef(null);
+  const gotFix = useRef(false);
+
+  const stopLocate = () => {
+    if (watchId.current != null) navigator.geolocation.clearWatch(watchId.current);
+    watchId.current = null;
+    setLocating(false);
+    setMe(null);
+  };
+  useEffect(() => () => watchId.current != null && navigator.geolocation.clearWatch(watchId.current), []);
+
+  const locate = () => {
+    if (me) { // already on: re-center
+      if (isMobile) setSnap('peek');
+      flyTo(me.lat, me.lng, 15, 'peek');
+      return;
+    }
+    if (watchId.current != null) return; // waiting for the first fix
+    if (!window.isSecureContext || !('geolocation' in navigator)) {
+      toast('Your location needs the https:// version of the site');
+      return;
+    }
+    gotFix.current = false;
+    setLocating(true);
+    watchId.current = navigator.geolocation.watchPosition(
+      ({ coords }) => {
+        const pos = { lat: coords.latitude, lng: coords.longitude, acc: coords.accuracy };
+        setMe(pos);
+        if (gotFix.current) return;
+        gotFix.current = true;
+        if (isMobile) setSnap('peek');
+        flyTo(pos.lat, pos.lng, 15, 'peek');
+        if (pos.acc > 1000) toast(`📍 Approximate location (±${Math.round(pos.acc / 1000)} km)`);
+      },
+      (err) => {
+        if (gotFix.current && err.code !== err.PERMISSION_DENIED) return; // keep the last known position
+        stopLocate();
+        toast(err.code === err.PERMISSION_DENIED
+          ? '📍 Location is blocked: allow it for this site in your browser / phone settings'
+          : '📍 Could not find your location. Try again outside or turn on GPS');
+      },
+      { enableHighAccuracy: true, maximumAge: 10000, timeout: 20000 },
+    );
+  };
+
   const fitPins = (list = pins) => {
     if (!map) return;
     const pts = list.filter((p) => !isHidden(groupOf(p)));
@@ -447,7 +495,7 @@ export default function App() {
       {selectedPin ? (
         <PinDetail
           pin={selectedPin} index={pins.indexOf(selectedPin) + 1} total={pins.length} groups={groups}
-          groupOf={groupOf} pins={pins} imagesLoading={imagesLoading.has(selectedPin.id)} toast={toast}
+          groupOf={groupOf} pins={pins} me={me} imagesLoading={imagesLoading.has(selectedPin.id)} toast={toast}
           onBack={() => setSelectedPinId(null)} onStep={stepPin} onUpdate={updatePin} onUnpin={unpin}
           onMoreImages={(p) => loadImages(p, true)} onAddImage={addImage} onRemoveImage={removeImage}
           onOpenImage={(items, index) => setLightbox({ items, index })} onSelect={selectPin}
@@ -498,6 +546,7 @@ export default function App() {
           baseLayer={prefs.baseLayer} onBaseLayerChange={(name) => updatePrefs({ baseLayer: name })}
           preview={preview} refPlaces={prefs.refOn ? filteredRef : null} selectedRefId={selectedRefId}
           onSelectRef={selectRef} onPinHere={pinHere} isMobile={isMobile}
+          me={me} locating={locating} onLocate={locate} onStopLocate={stopLocate}
           onMapClick={() => isMobile && setSnap('peek')}
         />
 

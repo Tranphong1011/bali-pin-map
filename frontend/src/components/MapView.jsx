@@ -1,8 +1,9 @@
 import { useEffect, useMemo, useState } from 'react';
+import { createPortal } from 'react-dom';
 import L from 'leaflet';
 import {
-  CircleMarker, LayerGroup, LayersControl, MapContainer, Marker, Polyline, Popup, ScaleControl, TileLayer, Tooltip,
-  ZoomControl, useMapEvents,
+  Circle, CircleMarker, LayerGroup, LayersControl, MapContainer, Marker, Polyline, Popup, ScaleControl, TileLayer, Tooltip,
+  ZoomControl, useMap, useMapEvents,
 } from 'react-leaflet';
 import { BALI_CENTER, fmtKm, nearestTo } from '../geo';
 import { refColor, refRadius, refScore } from '../reference';
@@ -42,6 +43,38 @@ function pinIcon(color, label, selected) {
   return icon;
 }
 
+const ME_ICON = L.divIcon({ className: 'me-marker', iconSize: [22, 22], iconAnchor: [11, 11], html: '<span class="me-dot"></span>' });
+
+/** "Show my location" button, as a Leaflet control under the layer switcher. */
+function LocateControl({ active, busy, onClick }) {
+  const map = useMap();
+  const [el, setEl] = useState(null);
+  useEffect(() => {
+    const Ctl = L.Control.extend({
+      onAdd() {
+        const div = L.DomUtil.create('div', 'leaflet-bar locate-ctl');
+        L.DomEvent.disableClickPropagation(div);
+        return div;
+      },
+    });
+    const ctl = new Ctl({ position: 'topright' }).addTo(map);
+    setEl(ctl.getContainer());
+    return () => ctl.remove();
+  }, [map]);
+  if (!el) return null;
+  return createPortal(
+    <button type="button" className={'locate-btn' + (active ? ' on' : '') + (busy ? ' busy' : '')} onClick={onClick}
+      title={active ? 'Center on my location' : 'Show my location'} aria-label="Show my location">
+      <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true">
+        <circle cx="12" cy="12" r="7.5" fill="none" stroke="currentColor" strokeWidth="2" />
+        <circle cx="12" cy="12" r="3.2" fill={active ? 'currentColor' : 'none'} stroke="currentColor" strokeWidth="2" />
+        <path d="M12 1.5v3M12 19.5v3M1.5 12h3M19.5 12h3" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
+      </svg>
+    </button>,
+    el,
+  );
+}
+
 function MapEvents({ onBaseLayerChange, onContextMenu, onMapClick }) {
   const map = useMapEvents({
     click: onMapClick,
@@ -63,8 +96,9 @@ function MapEvents({ onBaseLayerChange, onContextMenu, onMapClick }) {
 export default function MapView({
   setMap, pins, groupOf, isHidden, selectedPinId, onSelectPin, onMovePin, showLabels,
   baseLayer, onBaseLayerChange, preview, refPlaces, selectedRefId, onSelectRef, onPinHere, onMapClick, isMobile,
+  me, locating, onLocate, onStopLocate,
 }) {
-  const [ctxPos, setCtxPos] = useState(null);
+  const [ctx, setCtx] = useState(null); // { pos, me } popup: right-click / long-press, or a tap on my location
   const visiblePins = useMemo(() => pins.filter((p) => !isHidden(groupOf(p))), [pins, groupOf, isHidden]);
   const selected = pins.find((p) => p.id === selectedPinId);
   const links = selected && !isHidden(groupOf(selected)) ? nearestTo(selected, 3, visiblePins) : [];
@@ -85,8 +119,9 @@ export default function MapView({
           </LayersControl.BaseLayer>
         ))}
       </LayersControl>
+      <LocateControl active={!!me} busy={locating && !me} onClick={onLocate} />
       <ScaleControl imperial={false} />
-      <MapEvents onBaseLayerChange={onBaseLayerChange} onContextMenu={setCtxPos} onMapClick={onMapClick} />
+      <MapEvents onBaseLayerChange={onBaseLayerChange} onContextMenu={(pos) => setCtx({ pos })} onMapClick={onMapClick} />
 
       {refPlaces && (
         <LayerGroup>
@@ -156,14 +191,31 @@ export default function MapView({
         </CircleMarker>
       )}
 
-      {ctxPos && (
-        <Popup position={ctxPos} closeButton={false} autoPanPaddingTopLeft={isMobile ? [10, 130] : [5, 5]}
-          eventHandlers={{ remove: () => setCtxPos(null) }}>
+      {me && (
+        <>
+          <Circle center={[me.lat, me.lng]} radius={me.acc} interactive={false}
+            pathOptions={{ color: '#1a73e8', weight: 1, opacity: 0.35, fillColor: '#1a73e8', fillOpacity: 0.1 }} />
+          <Marker position={[me.lat, me.lng]} icon={ME_ICON} zIndexOffset={500} keyboard={false}
+            eventHandlers={{ click: () => setCtx({ pos: L.latLng(me.lat, me.lng), me: true }) }} />
+        </>
+      )}
+
+      {ctx && (
+        <Popup key={ctx.me ? 'me' : 'ctx'} position={ctx.pos} closeButton={false} offset={ctx.me ? [0, -4] : undefined}
+          autoPanPaddingTopLeft={isMobile ? [10, 130] : [5, 5]} eventHandlers={{ remove: () => setCtx(null) }}>
           <div className="ctx">
-            <span className="muted">{ctxPos.lat.toFixed(5)}, {ctxPos.lng.toFixed(5)}</span>
-            <button type="button" className="btn primary sm" onClick={() => { onPinHere(ctxPos); setCtxPos(null); }}>
+            {ctx.me && <b>You are here</b>}
+            <span className="muted">
+              {ctx.pos.lat.toFixed(5)}, {ctx.pos.lng.toFixed(5)}{ctx.me && me ? ` · ±${Math.round(me.acc)} m` : ''}
+            </span>
+            <button type="button" className="btn primary sm" onClick={() => { onPinHere(ctx.pos); setCtx(null); }}>
               📌 Pin this spot
             </button>
+            {ctx.me && (
+              <button type="button" className="btn sm" onClick={() => { onStopLocate(); setCtx(null); }}>
+                Stop showing my location
+              </button>
+            )}
           </div>
         </Popup>
       )}
