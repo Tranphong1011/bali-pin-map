@@ -437,6 +437,10 @@ code { background: var(--soft); padding: 1px 5px; border-radius: 4px; font-size:
   font-size: 12px; cursor: pointer;
 }
 .seg button.on { background: #e11d48; border-color: #e11d48; color: #fff; }
+.seg.cuisines button { background: #fff7ed; border-color: #fed7aa; }
+.seg.cuisines button.on { background: #ea580c; border-color: #ea580c; color: #fff; }
+.seg.cuisines .n { font-size: 10px; font-weight: 700; opacity: .65; margin-left: 2px; }
+.cuisine-tag { background: #fff7ed; color: #9a3412; border: 1px solid #fed7aa; border-radius: 999px; padding: 0 7px; font-size: 12px; }
 
 .ref-panel {
   position: absolute; top: 0; right: 0; bottom: 0; width: 400px; max-width: 100%; z-index: 1001;

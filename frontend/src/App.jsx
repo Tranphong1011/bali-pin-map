@@ -5,7 +5,7 @@ import { BALI_CENTER, distKm } from './geo';
 import { findImages } from './images';
 import { reverseArea, reverseGeocode } from './search';
 import { roadRoute } from './routing';
-import { BUCKETS, REF_GRADIENT, bucketOf } from './reference';
+import { BUCKETS, CUISINES, REF_GRADIENT, bucketOf, cuisineOf } from './reference';
 import MapView from './components/MapView';
 import { useBackToClose, useIsMobile } from './mobile';
 import SearchPanel, { PinTo } from './components/SearchPanel';
@@ -21,7 +21,7 @@ const LEGACY_KEY = 'baliPinMap.v1';
 const UNGROUPED = { id: null, name: 'Ungrouped', color: '#64748b' };
 const DEFAULT_PREFS = {
   hiddenGroups: [], showLabels: true, baseLayer: 'Google Maps', activeGroup: 'none',
-  refOn: false, refArea: 'all', refBucket: 'all', rings: true, travelMode: 'car',
+  refOn: false, refArea: 'all', refBucket: 'all', refCuisine: 'all', rings: true, travelMode: 'car',
 };
 
 const groupKey = (g) => String(g.id ?? 'none');
@@ -447,9 +447,33 @@ export default function App() {
   };
 
   // ---------- reference ----------
+  const inArea = (p) => prefs.refArea === 'all' || p.area === prefs.refArea;
+  const isFood = prefs.refBucket === 'food';
   const filteredRef = useMemo(() => (refPlaces || []).filter((p) =>
-    (prefs.refArea === 'all' || p.area === prefs.refArea)
-    && (prefs.refBucket === 'all' || bucketOf(p.category) === prefs.refBucket)), [refPlaces, prefs.refArea, prefs.refBucket]);
+    inArea(p)
+    && (prefs.refBucket === 'all' || bucketOf(p.category) === prefs.refBucket)
+    && (!isFood || prefs.refCuisine === 'all' || cuisineOf(p) === prefs.refCuisine)),
+  [refPlaces, prefs.refArea, prefs.refBucket, prefs.refCuisine]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Phones: the filters are one swipeable row, so bring the cuisine chips into view when Food is chosen
+  useEffect(() => {
+    if (!isFood || !isMobile) return;
+    requestAnimationFrame(() => document.querySelector('.seg.cuisines')
+      ?.scrollIntoView({ behavior: 'smooth', inline: 'start', block: 'nearest' }));
+  }, [isFood, isMobile]);
+
+  // How many food places of each cuisine (in the chosen area), for the cuisine chips
+  const cuisineCounts = useMemo(() => {
+    const n = {};
+    if (!isFood) return n;
+    for (const p of refPlaces || []) {
+      if (!inArea(p) || bucketOf(p.category) !== 'food') continue;
+      const c = cuisineOf(p);
+      n[c] = (n[c] || 0) + 1;
+      n.all = (n.all || 0) + 1;
+    }
+    return n;
+  }, [refPlaces, prefs.refArea, isFood]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const selectRef = (id) => {
     setSelectedRefId(id);
@@ -679,6 +703,16 @@ export default function App() {
                     onClick={() => updatePrefs({ refBucket: b.id })}>{b.label}</button>
                 ))}
               </div>
+              {isFood && (
+                <div className="seg wrap cuisines" aria-label="Cuisine">
+                  {CUISINES.filter((c) => cuisineCounts[c.id] || prefs.refCuisine === c.id).map((c) => (
+                    <button key={c.id} type="button" className={prefs.refCuisine === c.id ? 'on' : ''}
+                      onClick={() => updatePrefs({ refCuisine: c.id })}>
+                      {c.label} <span className="n">{cuisineCounts[c.id] || 0}</span>
+                    </button>
+                  ))}
+                </div>
+              )}
             </div>
           )}
         </div>

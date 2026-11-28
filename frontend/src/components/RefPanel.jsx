@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { api } from '../api';
 import { distClass, distKm, fmtKm, nearestTo } from '../geo';
 import { fmtDuration, fmtRoad } from '../routing';
-import { refColor, refScore } from '../reference';
+import { CUISINES, bucketOf, cuisineOf, refColor, refScore } from '../reference';
 
 // Sharper version for high-density (phone) screens
 const larger = (url) => url.replace(/=[\w-]*$/, '=w800-h600-k-no');
@@ -40,6 +40,9 @@ export default function RefPanel({ refId, summary, pins, pinTo, onClose, onPin, 
               <span className="stars">★ {p.rating.toFixed(1)}</span>
               <span>{p.review_count.toLocaleString('en')} reviews</span>
               {p.category && <span>· {p.category}</span>}
+              {bucketOf(p.category) === 'food' && !['other', 'all'].includes(cuisineOf(p)) && (
+                <span className="cuisine-tag">{CUISINES.find((c) => c.id === cuisineOf(p)).label}</span>
+              )}
               <span>· {p.area === 'penida' ? 'Nusa Penida' : 'Bali'}</span>
             </div>
           </div>
