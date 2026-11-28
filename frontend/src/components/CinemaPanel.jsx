@@ -71,6 +71,12 @@ export default function CinemaPanel({ data, error, view, sel, onSel, me, onClose
         <div className="cn-cinema-name">
           <b>{c.name}</b>
           <span className="muted">{c.halls.join(' · ')}{withDist(c) ? ` · ${withDist(c)} from you` : ''}</span>
+          {c.address && (
+            <a className="cn-addr" href={`https://www.google.com/maps/search/?api=1&query=${c.lat},${c.lng}`}
+              target="_blank" rel="noopener noreferrer" onClick={(e) => e.stopPropagation()} title="Open in Google Maps">
+              📍 {c.address}
+            </a>
+          )}
         </div>
         {me && (
           <button type="button" className="btn sm" title="Road distance from you"

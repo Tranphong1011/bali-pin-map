@@ -70,6 +70,7 @@ def _parse_theater(url, name):
     name = html.unescape(title.group(1)).replace(' - CINEMA 21', '').strip() if title else name
     addr = re.search(r'<meta name="description" content="([^"]*)"', s)
     address = re.sub(r'\s*\n\s*', ', ', html.unescape(addr.group(1)).strip()) if addr else ''
+    address = re.sub(r'(\s*,\s*)+', ', ', address).strip(' ,')  # 'Sanur,, Denpasar' -> 'Sanur, Denpasar'
     ll = re.search(r'll=(-?\d+\.\d+),(-?\d+\.\d+)', s)
 
     movies = {}

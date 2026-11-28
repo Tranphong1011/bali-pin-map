@@ -301,10 +301,13 @@ export default function MapView({
         const sel = c.id === selectedCinema;
         return (
           <Marker key={`cin-${c.id}-${c.match}-${sel}`} position={[c.lat, c.lng]} icon={cinemaIcon(c.match, sel)}
+            title={c.address ? `${c.name} — ${c.address}` : c.name}
             zIndexOffset={sel ? 950 : c.match ? 800 : 300} eventHandlers={{ click: () => onSelectCinema(c) }}>
             <Tooltip permanent={c.match || sel} direction="top" offset={[0, sel ? -20 : -16]}
               className={'pin-label cinema-label' + (c.match ? ' match' : '') + (sel ? ' sel' : '')}>
-              {c.name}{c.next ? ` · next ${c.next}` : ''}
+              <span>{c.name}{c.next ? ` · next ${c.next}` : ''}</span>
+              {/* the full address on the selected cinema, and in the hover label of the others */}
+              {c.address && (sel || !c.match) && <span className="cin-addr">📍 {c.address}</span>}
             </Tooltip>
           </Marker>
         );
