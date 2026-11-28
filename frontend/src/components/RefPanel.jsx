@@ -1,12 +1,14 @@
 import { useEffect, useState } from 'react';
 import { api } from '../api';
-import { distClass, fmtKm, nearestTo } from '../geo';
+import { distClass, distKm, fmtKm, nearestTo } from '../geo';
+import { fmtDuration, fmtRoad } from '../routing';
 import { refColor, refScore } from '../reference';
 
 // Sharper version for high-density (phone) screens
 const larger = (url) => url.replace(/=[\w-]*$/, '=w800-h600-k-no');
 
-export default function RefPanel({ refId, summary, pins, pinTo, onClose, onPin, onUnpin, onOpenImage }) {
+export default function RefPanel({ refId, summary, pins, pinTo, onClose, onPin, onUnpin, onOpenImage,
+  me, route, mode, onRoad, onShowRoute }) {
   const [detail, setDetail] = useState(null);
   const [error, setError] = useState('');
 
@@ -56,6 +58,24 @@ export default function RefPanel({ refId, summary, pins, pinTo, onClose, onPin, 
         {detail && <a className="btn ghost sm" href={detail.maps_url} target="_blank" rel="noopener noreferrer">🗺️ Open in Google Maps</a>}
       </div>
       {pinTo && !pinned && <div className="ref-pin-to">{pinTo}</div>}
+      {me && (
+        <div className="ref-from-me">
+          <span className="me-chip" />
+          <div className="rfm-text">
+            <div className="rfm-main">
+              {route?.km != null ? (
+                <>{mode === 'foot' ? '🚶' : '🛵'} <b>{fmtRoad(route.km)}</b> by road · ≈ {fmtDuration(route.min)}</>
+              ) : route?.loading ? <span className="muted">Finding the road distance…</span>
+                : route?.error ? <span className="muted">{route.error}</span>
+                  : <button type="button" className="link-btn" onClick={onRoad}>🛣 Road distance from you</button>}
+            </div>
+            <div className="rfm-sub">
+              from your location · straight line {fmtKm(distKm(me, p))}{route?.ferry ? ' · ⛴ includes a boat' : ''}
+            </div>
+          </div>
+          {route?.coords && <button type="button" className="btn sm" onClick={onShowRoute}>Show route</button>}
+        </div>
+      )}
       {near && (
         <p className="ref-near">
           <span className={distClass(near.d)}>{fmtKm(near.d)}</span> from your pin “{near.place.name}”

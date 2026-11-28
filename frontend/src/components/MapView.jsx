@@ -5,7 +5,7 @@ import {
   Circle, CircleMarker, LayerGroup, LayersControl, MapContainer, Marker, Polyline, Popup, ScaleControl, TileLayer, Tooltip,
   ZoomControl, useMap, useMapEvents,
 } from 'react-leaflet';
-import { BALI_CENTER, fmtKm, nearestTo } from '../geo';
+import { BALI_CENTER, distKm, fmtKm, nearestTo } from '../geo';
 import { refColor, refRadius, refScore } from '../reference';
 
 // Fingers are less precise than a mouse: enlarge the tap area of the Reference circles
@@ -240,7 +240,7 @@ export default function MapView({
                 eventHandlers={{ click: () => onSelectRef(p.id) }}
               >
                 <Tooltip direction="top" offset={[0, -8]} className="pin-label">
-                  {p.name} · {p.rating}★ ({p.review_count.toLocaleString('en')})
+                  {p.name} · {p.rating}★ ({p.review_count.toLocaleString('en')}){me ? ` · ${fmtKm(distKm(me, p))} from you` : ''}
                 </Tooltip>
               </CircleMarker>
             );

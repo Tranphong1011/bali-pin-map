@@ -26,6 +26,8 @@ export async function roadRoute(a, b, mode = 'car', signal) {
   };
 }
 
+export const fmtRoad = (km) => (km < 1 ? `${Math.round(km * 1000)} m` : `${km < 100 ? km.toFixed(1) : Math.round(km)} km`);
+
 export function fmtDuration(min) {
   if (min < 1) return '< 1 min';
   if (min < 60) return `${Math.round(min)} min`;

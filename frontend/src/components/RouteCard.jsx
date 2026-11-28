@@ -1,7 +1,5 @@
 import { distKm, fmtKm } from '../geo';
-import { fmtDuration } from '../routing';
-
-const fmtRoad = (km) => (km < 1 ? `${Math.round(km * 1000)} m` : `${km < 100 ? km.toFixed(1) : Math.round(km)} km`);
+import { fmtDuration, fmtRoad } from '../routing';
 
 const MODES = [['car', '🛵', 'Drive'], ['foot', '🚶', 'Walk']];
 

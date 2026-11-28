@@ -189,8 +189,9 @@ export default function App() {
     if (!map) return;
     const c = isMobile ? coveredBy('peek') : { top: 0, bottom: 0 };
     const side = isMobile ? 24 : 50;
+    const right = !isMobile && document.querySelector('.ref-panel') ? document.querySelector('.ref-panel').offsetWidth : 0;
     const tl = [side, c.top + side];
-    const br = [side, c.bottom + extraBottom + side];
+    const br = [side + right, c.bottom + extraBottom + side];
     if (onlyIfHidden) {
       const s = map.getSize();
       const a = map.latLngToContainerPoint(bounds.getNorthWest());
@@ -257,7 +258,7 @@ export default function App() {
     roadRoute(from, target, prefs.travelMode, ac.signal)
       .then((r) => {
         setRoute(r || { error: 'No road route to this spot (sea or no roads nearby?)' });
-        if (r) {
+        if (r && !target.refId) { // a Reference place: its panel shows it, "Show route" frames it
           const card = document.querySelector('.route-card')?.offsetHeight || 130;
           fitView(L.latLngBounds(r.coords).extend([from.lat, from.lng]), card + 16, true);
         }
@@ -265,6 +266,22 @@ export default function App() {
       .catch((e) => { if (e.name !== 'AbortError') setRoute({ error: 'Could not reach the routing service. Check your connection' }); });
     return () => ac.abort();
   }, [target, prefs.travelMode]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // An opened Reference place is measured from my location too: its panel shows the road distance
+  useEffect(() => {
+    if (!selectedRefId || !hasMe) { setTarget((t) => (t?.refId ? null : t)); return; }
+    const r = refPlaces?.find((x) => x.id === selectedRefId);
+    if (r) setTarget((t) => (t?.refId === r.id ? t : { lat: r.lat, lng: r.lng, refId: r.id }));
+  }, [selectedRefId, hasMe, refPlaces]);
+
+  const showRoute = () => {
+    if (!route?.coords || !me) return;
+    if (isMobile) setSnap('peek');
+    setTimeout(() => {
+      const card = isMobile ? (document.querySelector('.route-card')?.offsetHeight || 130) + 16 : 0;
+      fitView(L.latLngBounds(route.coords).extend([me.lat, me.lng]), card);
+    }, isMobile ? 350 : 0); // after the sheet has lowered
+  };
 
   const routeTo = (p) => {
     if (isMobile) setSnap('peek');
@@ -597,6 +614,8 @@ export default function App() {
 
   const refPanel = selectedRefId && (
     <RefPanel key={selectedRefId} refId={selectedRefId} summary={refSummary} pins={pins} pinTo={isMobile ? pinTo : null}
+      me={me} route={target?.refId === selectedRefId ? route : null} mode={prefs.travelMode} onShowRoute={showRoute}
+      onRoad={() => refSummary && setTarget({ lat: refSummary.lat, lng: refSummary.lng, refId: refSummary.id })}
       onClose={() => setSelectedRefId(null)} onPin={pinFromRef} onUnpin={unpin}
       onOpenImage={(items, index) => setLightbox({ items, index })} />
   );
@@ -664,7 +683,7 @@ export default function App() {
           )}
         </div>
 
-        {target && (
+        {target && !(target.refId && !isMobile) && (
           <RouteCard target={target} route={route} me={me} mode={prefs.travelMode}
             onMode={(m) => updatePrefs({ travelMode: m })} onClose={() => setTarget(null)}
             onPin={() => { pinHere(L.latLng(target.lat, target.lng)); setTarget(null); }}
